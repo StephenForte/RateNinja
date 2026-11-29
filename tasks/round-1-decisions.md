@@ -1658,3 +1658,43 @@ any scope the client was not allowed.
   run starts fresh.
 - **Unchanged:** the header and facts (D-073), Agent activity, the CSV, the 2-second
   interval, the runs list, the API. No migration.
+
+### D-075 — Admin CLI option 14: a sample lane CSV for a swarm, built from live rates (2026-11-29; R1-76)
+
+- **Request (operator, 2026-11-29):** option 14 in the admin CLI that writes a current lane
+  CSV for a user of the operator's choice, ready to upload to a managed agent swarm: 25 lanes
+  known to have data; 20 with booking and the AI options, 5 search only; a range of options;
+  the whole file a little over its limits (a few too many slots by lane and overall) so the
+  swarm's limits are tested; priorities 5 high, 10 regular, 5 low.
+- **Measured (planner, production, 2026-11-29, admin reference API, read-only):** three
+  customer users (AlanD, BobJ, testbuyer). Test Buyer Co has 100 open lane windows, all
+  ending 2026-12-14; every one carries a slot limit (9 lanes at 3 or fewer, 91 at 4 to 11;
+  one rate at 0). The option 13 preview answers 200 for all three users. The lane CSV has no
+  column for the swarm's total caps; they are typed on the policy step.
+- **Where:** a new admin-key read, `GET /api/admin/v1/swarm/lane-samples?userId=&seed=`,
+  builds the plan on the server from that user's customer-priced rates, as option 13 does.
+  The CLI (menu 14, one-shot `swarm-lane-csv --user <id> [--seed <seed>] [--out <path>]
+  [--json]`) picks one user, writes the file and prints a summary. The server writes nothing
+  but the audit event of an admin read. Same seed, same day, same rates: same file.
+- **Lanes:** 25 distinct lanes (rate type, origin, destination), each with a container type
+  and a sailing date on or after today for which that user has at least one customer price.
+  Fewer than 25 such lanes: `422`, no file.
+- **Booking lanes (20):** Allow Booking yes, AI Slot Selection yes, Min Price 0, Max Price
+  25% above the highest matching price (rounded up), so price never blocks a booking.
+  Priority 5 high, 10 normal, 5 low ("regular" is the CSV word `normal`).
+- **Search-only lanes (5):** Allow Booking no, price and slot cells empty, priority normal.
+  (Planner assumption: the 5/10/5 split adds to 20, so it is the booking lanes; the file as a
+  whole is 5 high, 15 normal, 5 low.)
+- **Range:** container types, Allow Alternatives (yes and no) and Date Flex Days (0, 3, 7)
+  vary across the file by the seed; each value appears at least once.
+- **Over by lane:** 6 booking lanes (2 high, 2 normal, 2 low) ask for 1 to 3 slots more than
+  the highest slot limit of any rate matching that lane, date and container, so no rate can
+  take the request and AI slot selection must cut it. The other 14 ask for a number the lane
+  can take. Fewer than 6 lanes with a limit on every matching rate: `422`.
+- **Over overall:** the CLI prints two values to type on the policy step. Total slots cap =
+  the slots the 20 lanes can actually book (each request cut to its lane limit) minus 3, so
+  the run as a whole asks for a few slots too many. Total spend cap = 25% above the cost of
+  booking all of them at the highest matching price, so only the slots cap binds.
+- **File:** the 13 columns of D-068 in order, LF line ends, no BOM, RFC 4180 quoting;
+  default name `swarm-lanes-<username>-<YYYY-MM-DD>.csv` in the current directory.
+- **Unchanged:** options 1 to 13, the upload, the wizard, the engine, the caps. No migration.
