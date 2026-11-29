@@ -67,7 +67,7 @@ The CLI never reads or sends `RATE_NINJA_API_KEY`. It never prints `RATE_NINJA_A
 
 ### Interactive menu
 
-With no arguments, the CLI prints a numbered menu of the six reads plus `companies`, then `8. quit`, then `9. Post this information to the CloudBBS`, then `10. Run client agent`, `11. Preview managed agent prompts`, `12. Run managed agents`, and `13. Queue sample managed agents`. Items 1–7 prompt for optional filters, print a table, and return to the menu. Quit stays 8.
+With no arguments, the CLI prints a numbered menu of the six reads plus `companies`, then `8. quit`, then `9. Post this information to the CloudBBS`, then `10. Run client agent`, `11. Preview managed agent prompts`, `12. Run managed agents`, `13. Queue sample managed agents`, and `14. Create sample swarm lane CSV`. Items 1–7 prompt for optional filters, print a table, and return to the menu. Quit stays 8.
 
 ### One-shot commands
 
@@ -81,9 +81,10 @@ node scripts/rateninja-admin.js client-agent --yes
 node scripts/rateninja-admin.js managed-agent-prompts --json
 node scripts/rateninja-admin.js managed-agents-run --yes
 node scripts/rateninja-admin.js managed-agents-samples --yes --user <user-id>
+node scripts/rateninja-admin.js swarm-lane-csv --user <user-id> --seed <seed> --out <path> --json
 ```
 
-Commands: `rate-date-ranges`, `origin-ports`, `destination-ports`, `contract-owners`, `sailing-date-ranges`, `predictive-date-ranges`, `companies`, `post-cloudbbs`, `client-agent`, `managed-agent-prompts`, `managed-agents-run`, `managed-agents-samples`. Shared flags: `--company`, `--carrier`, `--origin-port`, `--destination-port`, `--page`, `--page-size`, `--json` (only where that command accepts the filter). `post-cloudbbs` requires `--yes`. `client-agent` posts only with `--yes` (without it, steps 1–6 still run). `managed-agents-samples` writes only with `--yes` or a menu `y`.
+Commands: `rate-date-ranges`, `origin-ports`, `destination-ports`, `contract-owners`, `sailing-date-ranges`, `predictive-date-ranges`, `companies`, `post-cloudbbs`, `client-agent`, `managed-agent-prompts`, `managed-agents-run`, `managed-agents-samples`, `swarm-lane-csv`. Shared flags: `--company`, `--carrier`, `--origin-port`, `--destination-port`, `--page`, `--page-size`, `--json` (only where that command accepts the filter). `post-cloudbbs` requires `--yes`. `client-agent` posts only with `--yes` (without it, steps 1–6 still run). `managed-agents-samples` writes only with `--yes` or a menu `y`. `swarm-lane-csv` requires `--user` when it is not started from the menu, and accepts `--seed`, `--out` and `--json`.
 
 System admins can run option 9 from the `/agents` run panel with **Post to CloudBBS now**. Confirming replaces the `rn` announcement and rotates its booking code. The web service needs the same `CLOUDBBS_TOKEN` as the cron service, set in the Render dashboard. Posting is paused from 00:15 to 00:19 UTC and while a server run or another post is in progress. Avoid posting while option 12 is running on a laptop.
 
@@ -125,6 +126,18 @@ Option 13 / `managed-agents-samples` queues five agents for each chosen customer
 The two over-limit samples share a lane, sailing date, and container type with a customer-priced rate capped at 1–11 slots. Both request 12 slots, disable alternatives, and use the regular price ceiling. At the selected date and container, any matching customer-priced rate that can take 12 slots makes the lane ineligible. Rates with a maximum of 0 are allowed in the match set. **Over limit (skip)** leaves slot selection off and cannot book the capped rate. **Over limit (accept max)** enables slot selection and can book up to the rate’s maximum.
 
 The menu lists active customer users and pre-selects a user when the display name or username, lower-cased with spaces removed, is alan, bob, or testbuyer, or when the first word of the display name is one of those. Comma-separated numbers toggle rows. An empty line accepts the list. The CLI prints the preview and asks `[y/N]` before it POSTs. One-shot mode skips the picker. Repeat `--user <id>` to choose users. `--yes` is required to write; without it the command prints the preview and makes no POST. `--json` prints the preview or the created ids as JSON. A user who cannot be queued is reported on their own line and the other users still proceed. The admin key is not printed.
+
+### Create sample swarm lane CSV
+
+Option 14 / `swarm-lane-csv` writes a 25-lane file the operator can upload on the swarm wizard's lanes step. The server builds it from that user's customer prices. The CLI does not choose lanes, slots or caps, and it does not create a swarm.
+
+The menu lists active customer users with the same label as option 13 and asks for one number. Enter cancels and writes nothing. One-shot mode requires `--user`. `--seed` repeats a previous draw. `--out` sets the file path. Without it, the file is `swarm-lanes-<username>-<YYYY-MM-DD>.csv` in the current directory. The username keeps letters, digits, `.`, `-` and `_`.
+
+On success the CLI writes the returned `csv` text, then prints the path, the seed, one line per lane (number, kind, priority, lane, date, container, slots and lane limit), and the two values to type on the policy step: `Total slots cap` and `Total spend cap (USD)`. `--json` prints the response without the `csv` field and adds the path. A refusal writes no file, prints the server's message on stderr, and exits 1. The admin key is not printed.
+
+`GET /api/admin/v1/swarm/lane-samples?userId=<id>` takes the same admin key as the sample-agent routes. Optional `seed` repeats a draw. The same user, seed, day and rates return the same body. The body includes the user, the seed, today (UTC), 25 lanes, `suggested` (`totalSlotsCap`, `totalSpendCap`, `requestedSlots`, `bookableSlots`) and `csv`. It writes nothing except the admin read audit. `400` when `userId` is missing. `404` when the user does not exist. `422` when the user is disabled, the company cannot request bookings, fewer than 25 lanes have a matching customer price, or fewer than 6 lanes qualify for an over-limit slot request. The message names the count that was found.
+
+Twenty lanes allow booking, with AI slot selection on, a minimum price of 0, and a maximum of 125% of the highest matching customer price, rounded up. Five of those are high, ten are normal and five are low. Six of them, two of each priority, ask for 1, 2 or 3 slots more than the highest slot limit on every matching rate for that date and container. A rate with a limit of 0 is not bookable and does not set that highest limit. The other fourteen booking lanes ask for a slot count at least one matching rate can take. Five lanes are search only: booking and AI slot selection are no, and the price and slot cells are empty. Across the file, alternatives are both yes and no, and date flex includes 0, 3 and 7. The suggested total slots cap is three below the slots the rates can take (at least 1, and at most 10000, which is what the policy step accepts). When the draw would pass 10000, booking lanes that can take fewer slots ask for fewer. The over-limit lanes stay over their rate limits. The suggested total spend cap is 125% of booking those slots at each lane's highest customer price, rounded up. Those caps are not columns in the file.
 
 ### Run managed agents
 

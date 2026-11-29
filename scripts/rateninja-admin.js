@@ -7,6 +7,7 @@ try {
     // .env is optional; real environment variables win when present.
 }
 
+const fs = require('node:fs');
 const readline = require('node:readline');
 const { stdin, stdout, stderr } = require('node:process');
 const { cloudBbsSettings, postCloudBbs } = require('../lib/cloudbbs-post');
@@ -21,6 +22,7 @@ const CLIENT_AGENT_MENU_INDEX = 10;
 const MANAGED_AGENT_PROMPTS_MENU_INDEX = 11;
 const MANAGED_AGENTS_RUN_MENU_INDEX = 12;
 const SAMPLE_AGENTS_MENU_INDEX = 13;
+const LANE_CSV_MENU_INDEX = 14;
 const SAMPLE_PRESETS = ['alan', 'bob', 'testbuyer'];
 
 const COMMANDS = [
@@ -80,7 +82,7 @@ const FILTER_TO_QUERY = {
 function usage() {
     const names = COMMANDS.map(command => command.name).join('|');
     stderr.write(
-        `Usage: node scripts/rateninja-admin.js [list|${names}|post-cloudbbs|client-agent|managed-agent-prompts|managed-agents-run|managed-agents-samples] [--company ID] [--carrier X] [--origin-port X] [--destination-port X] [--page N] [--page-size N] [--json] [--yes] [--user ID]\n`
+        `Usage: node scripts/rateninja-admin.js [list|${names}|post-cloudbbs|client-agent|managed-agent-prompts|managed-agents-run|managed-agents-samples|swarm-lane-csv] [--company ID] [--carrier X] [--origin-port X] [--destination-port X] [--page N] [--page-size N] [--json] [--yes] [--user ID] [--seed SEED] [--out PATH]\n`
     );
 }
 
@@ -110,6 +112,7 @@ function printMenu() {
     stdout.write(`${MANAGED_AGENT_PROMPTS_MENU_INDEX}. Preview managed agent prompts\n`);
     stdout.write(`${MANAGED_AGENTS_RUN_MENU_INDEX}. Run managed agents\n`);
     stdout.write(`${SAMPLE_AGENTS_MENU_INDEX}. Queue sample managed agents\n`);
+    stdout.write(`${LANE_CSV_MENU_INDEX}. Create sample swarm lane CSV\n`);
 }
 
 function findCommand(name) {
@@ -155,6 +158,38 @@ function parseArgs(argv) {
             process.exit(2);
         }
         return { mode: commandName, yes, json, userIds };
+    }
+    if (commandName === 'swarm-lane-csv') {
+        let json = false;
+        let userId = null;
+        let seed = null;
+        let out = null;
+        for (let index = 1; index < argv.length; index += 1) {
+            const arg = argv[index];
+            if (arg === '--json') {
+                json = true;
+                continue;
+            }
+            if (arg === '--user' || arg === '--seed' || arg === '--out') {
+                const value = argv[index + 1];
+                if (value == null || value.startsWith('--')) {
+                    usage();
+                    process.exit(2);
+                }
+                if (arg === '--user') userId = value;
+                if (arg === '--seed') seed = value;
+                if (arg === '--out') out = value;
+                index += 1;
+                continue;
+            }
+            usage();
+            process.exit(2);
+        }
+        if (!userId) {
+            usage();
+            process.exit(2);
+        }
+        return { mode: commandName, json, userId, seed, out };
     }
     if (commandName === 'post-cloudbbs' || commandName === 'client-agent' || commandName === 'managed-agents-run') {
         let yes = false;
@@ -446,6 +481,83 @@ function printSamplePreview(plans) {
     }
 }
 
+function laneCsvName(username, today) {
+    const safe = String(username || '').replace(/[^A-Za-z0-9._-]/g, '') || 'user';
+    return `swarm-lanes-${safe}-${today}.csv`;
+}
+
+async function pickLaneUser(customers, ask) {
+    customers.forEach((user, index) => {
+        stdout.write(`${index + 1}. ${sampleLabel(user)} — ${user.companyName}\n`);
+    });
+    while (true) {
+        const answer = await ask('User number (Enter to cancel): ');
+        if (answer == null || answer.trim() === '') return null;
+        const index = Number(answer.trim());
+        if (!Number.isInteger(index) || index < 1 || index > customers.length) {
+            stdout.write('Enter a list number.\n');
+            continue;
+        }
+        return customers[index - 1];
+    }
+}
+
+async function runLaneCsv({ ask = null, userId = null, seed = null, out = null, json = false } = {}) {
+    let chosenId = userId;
+    if (!chosenId) {
+        const listed = await adminFetch('/api/admin/v1/managed-agents/customers');
+        if (!listed.ok) {
+            stderr.write(`${sampleError(listed)}\n`);
+            return 1;
+        }
+        const customers = Array.isArray(listed.body.customers) ? listed.body.customers : [];
+        const chosen = await pickLaneUser(customers, ask);
+        if (!chosen) return 0;
+        chosenId = chosen.id;
+    }
+    const params = new URLSearchParams({ userId: chosenId });
+    if (seed) params.set('seed', seed);
+    const result = await adminFetch(`/api/admin/v1/swarm/lane-samples?${params}`);
+    if (!result.ok) {
+        stderr.write(`${sampleError(result)}\n`);
+        return 1;
+    }
+    const body = result.body || {};
+    if (typeof body.csv !== 'string' || typeof body.username !== 'string' || typeof body.today !== 'string') {
+        stderr.write('The sample response was incomplete.\n');
+        return 1;
+    }
+    const outPath = out || laneCsvName(body.username, body.today);
+    try {
+        fs.writeFileSync(outPath, body.csv);
+    } catch (error) {
+        const message = error && error.message ? error.message : String(error);
+        stderr.write(`${message}\n`);
+        return 1;
+    }
+    if (json) {
+        const printed = { ...body, path: outPath };
+        delete printed.csv;
+        stdout.write(`${JSON.stringify(printed)}\n`);
+        return 0;
+    }
+    stdout.write(`${outPath}\n`);
+    stdout.write(`seed ${body.seed}\n`);
+    const lanes = Array.isArray(body.lanes) ? body.lanes : [];
+    lanes.forEach((lane, index) => {
+        const slots = lane.slots === '' || lane.slots == null ? 'none' : lane.slots;
+        const limit = lane.laneMaxSlots == null ? 'none' : lane.laneMaxSlots;
+        stdout.write(
+            `${index + 1}. ${lane.kind}  ${lane.priority}  ${lane.originPort} → ${lane.destinationPort}  ` +
+            `${lane.sailingDate}  ${lane.containerType}  slots ${slots}  lane limit ${limit}\n`
+        );
+    });
+    const suggested = body.suggested || {};
+    stdout.write(`Total slots cap: ${suggested.totalSlotsCap}\n`);
+    stdout.write(`Total spend cap (USD): ${suggested.totalSpendCap}\n`);
+    return 0;
+}
+
 async function runSampleAgents({ confirmed, ask = null, userIds = [], json = false }) {
     const listed = await adminFetch('/api/admin/v1/managed-agents/customers');
     if (!listed.ok) {
@@ -566,6 +678,10 @@ async function runMenu() {
                 await runSampleAgents({ confirmed: false, ask: prompter.ask });
                 continue;
             }
+            if (choice === String(LANE_CSV_MENU_INDEX)) {
+                await runLaneCsv({ ask: prompter.ask });
+                continue;
+            }
             const index = Number(choice);
             const command = Number.isInteger(index) && index >= 1 && index <= COMMANDS.length
                 ? COMMANDS[index - 1]
@@ -591,6 +707,15 @@ async function main() {
     requireAdminKey();
     if (parsed.mode === 'managed-agent-prompts') {
         process.exitCode = await previewManagedAgentPrompts({ baseUrl: baseUrl(), json: parsed.json });
+        return;
+    }
+    if (parsed.mode === 'swarm-lane-csv') {
+        process.exitCode = await runLaneCsv({
+            userId: parsed.userId,
+            seed: parsed.seed,
+            out: parsed.out,
+            json: parsed.json
+        });
         return;
     }
     if (parsed.mode === 'managed-agents-samples') {
