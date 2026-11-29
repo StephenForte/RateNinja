@@ -138,3 +138,7 @@ every two seconds while visible. The session endpoints are:
 
 Hidden and unknown customer or run IDs return the same 404. Run responses expose the saved swarm
 name and caps and omit its instructions and CloudBBS settings.
+
+## Sample lane file
+
+`GET /api/admin/v1/swarm/lane-samples?userId=<id>` is an admin-key read, the same access as the managed-agent sample routes. Optional `seed` repeats a draw for the same user, UTC day and rates. The response describes 25 lanes drawn from that user's customer prices and includes the CSV text. It writes nothing except the admin read audit. The file uses the lane CSV columns above. It does not carry the swarm's total spend cap or total slots cap; those stay on the wizard's policy step. Admin CLI option 14 writes the returned file and prints the two cap values to type there. The route does not create a swarm.
