@@ -241,6 +241,58 @@ it('accepts the file as lanes and as a swarm with the suggested caps', async () 
     assert.equal(created.totalSpendCap, response.json.suggested.totalSpendCap);
 });
 
+it('keeps a high slot draw inside the policy cap of 10000', async () => {
+    const response = await lanePlan(world.users.wide.id, 'wide-cap');
+    assert.equal(response.status, 200, response.text);
+    const suggested = response.json.suggested;
+    assert.equal(suggested.totalSlotsCap, Math.max(1, suggested.bookableSlots - 3));
+    assert.ok(suggested.totalSlotsCap <= 10000);
+    assert.ok(suggested.requestedSlots > suggested.totalSlotsCap);
+    const over = response.json.lanes.filter(lane => lane.kind === 'over_limit');
+    assert.equal(over.length, 6);
+    for (const lane of over) assert.ok(Number(lane.slots) > lane.laneMaxSlots);
+    const agents = require('../lib/managed-agents');
+    const swarms = require('../lib/swarms');
+    const actor = agents.requireSampleActor(world.users.wide.id);
+    app.db.prepare(`
+        INSERT INTO company_swarm_settings (company_id, enabled, updated_at, updated_by_user_id)
+        VALUES (?, 1, ?, ?)
+    `).run(actor.company.id, new Date().toISOString(), actor.id);
+    const parsed = csvModule.parseLaneCsv(response.json.csv);
+    assert.equal(parsed.ok, true);
+    const options = agents.getOptions(actor);
+    const lanes = parsed.records.map(record => {
+        const row = csvModule.laneFromRecord(record, options);
+        assert.deepEqual(row.messages, []);
+        const lane = row.lane;
+        const booking = lane.allowBookingRequest === true;
+        return {
+            rateType: lane.rateType,
+            originPort: lane.originPort,
+            destinationPort: lane.destinationPort,
+            sailingDate: lane.sailingDate,
+            containerType: lane.containerType,
+            allowAlternativeRoutes: lane.allowAlternativeRoutes === true,
+            allowBookingRequest: booking,
+            priceMin: booking ? Number(lane.priceMin) : null,
+            priceMax: booking ? Number(lane.priceMax) : null,
+            bookingSlots: booking ? Number(lane.bookingSlots) : null,
+            acceptMaxSlots: booking && lane.acceptMaxSlots === true,
+            priority: lane.priority,
+            dateFlexDays: lane.dateFlexDays
+        };
+    });
+    const created = swarms.create(actor, {
+        name: 'Wide slot sample',
+        instructions: 'Synthetic cap check',
+        totalSpendCap: suggested.totalSpendCap,
+        totalSlotsCap: suggested.totalSlotsCap,
+        lanes
+    });
+    assert.equal(created.totalSlotsCap, suggested.totalSlotsCap);
+    assert.equal(created.lanes.length, 25);
+});
+
 it('writes one audit row and no other rows', async () => {
     const before = counts();
     const response = await lanePlan(world.users.buyer.id, 'audit-seed');

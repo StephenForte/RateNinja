@@ -39,19 +39,23 @@ function seedLaneWorld(db) {
     insertCompany(db, { id: owners.buyer, name: 'Synthetic Lane Owner', type: COMPANY_TYPE_CONTRACT_OWNER });
     insertCompany(db, { id: owners.short, name: 'Short Lane Owner', type: COMPANY_TYPE_CONTRACT_OWNER });
     insertCompany(db, { id: owners.thin, name: 'Thin Lane Owner', type: COMPANY_TYPE_CONTRACT_OWNER });
+    insertCompany(db, { id: 'lane-wide-owner', name: 'Wide Lane Owner', type: COMPANY_TYPE_CONTRACT_OWNER });
     const companies = {
         buyer: 'lane-comma',
         short: 'lane-short',
-        thin: 'lane-thin'
+        thin: 'lane-thin',
+        wide: 'lane-wide'
     };
     customerCompany(db, { id: companies.buyer, name: 'Comma Freight Co', ownerId: owners.buyer });
     customerCompany(db, { id: companies.short, name: 'Short Lane Co', ownerId: owners.short });
     customerCompany(db, { id: companies.thin, name: 'Thin Over Co', ownerId: owners.thin });
+    customerCompany(db, { id: companies.wide, name: 'Wide Slot Co', ownerId: 'lane-wide-owner' });
 
     const users = {
         buyer: { id: 'user-lane', username: 'lane buyer', displayName: 'Lane Buyer', companyId: companies.buyer },
         short: { id: 'user-lane-short', username: 'short-lanes', displayName: 'Short Lanes', companyId: companies.short },
         thin: { id: 'user-lane-thin', username: 'thin-over', displayName: 'Thin Over', companyId: companies.thin },
+        wide: { id: 'user-lane-wide', username: 'wide-slots', displayName: 'Wide Slots', companyId: companies.wide },
         disabled: { id: 'user-lane-disabled', username: 'lane-disabled', displayName: 'Lane Disabled', companyId: companies.buyer },
         owner: { id: 'user-lane-owner', username: 'lane-owner-user', displayName: 'Lane Owner', companyId: owners.buyer }
     };
@@ -100,6 +104,21 @@ function seedLaneWorld(db) {
             type: 'Port to Port',
             rate40: 800 + index,
             maxSlotsAllowed: index < 5 ? 3 : null
+        });
+    }
+
+    for (let index = 0; index < 30; index += 1) {
+        const limit = index < 8 ? 999 : index < 25 ? 1000 : 0;
+        addRate(db, {
+            id: `wide-${index}`,
+            owner: 'lane-wide-owner',
+            origin: `Wide ${index}`,
+            destination: 'Quay',
+            type: 'Port to Port',
+            rate40: 50,
+            maxSlotsAllowed: limit,
+            effective: utcDay(0),
+            expiration: utcDay(0)
         });
     }
 
