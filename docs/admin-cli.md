@@ -131,7 +131,7 @@ The menu lists active customer users and pre-selects a user when the display nam
 
 Option 14 / `swarm-lane-csv` writes a 25-lane file the operator can upload on the swarm wizard's lanes step. The server builds it from that user's customer prices. The CLI does not choose lanes, slots or caps, and it does not create a swarm.
 
-The menu lists active customer users with the same label as option 13 and asks for one number. Enter cancels and writes nothing. One-shot mode requires `--user`. `--seed` repeats a previous draw. `--out` sets the file path. Without it, the file is `swarm-lanes-<username>-<YYYY-MM-DD>.csv` in the current directory. The username keeps letters, digits, `.`, `-` and `_`.
+The menu lists active customer users with the same label as option 13 and asks for one number. Enter cancels and writes nothing. One-shot mode requires `--user`. `--seed` repeats a previous draw. `--out` sets the file path. Without it, the CLI saves `swarm-lanes-<username>-<YYYY-MM-DD>.csv` in your home directory's Downloads folder if that folder exists, or in the current directory otherwise. The username keeps letters, digits, `.`, `-` and `_`.
 
 On success the CLI writes the returned `csv` text, then prints the path, the seed, one line per lane (number, kind, priority, lane, date, container, slots and lane limit), and the two values to type on the policy step: `Total slots cap` and `Total spend cap (USD)`. `--json` prints the response without the `csv` field and adds the path. A refusal writes no file, prints the server's message on stderr, and exits 1. The admin key is not printed.
 
