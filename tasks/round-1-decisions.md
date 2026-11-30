@@ -1730,3 +1730,17 @@ any scope the client was not allowed.
   results, CSV, Agent activity, the API, the engine. No migration.
 - **Not in this task:** showing the master's notes (needs the engine to store them; a
   migration), and recording bookings the caps refused before an agent started.
+
+### D-077 — Admin CLI option 14 saves the sample CSV in the Downloads folder (2026-11-30; R1-78)
+
+- **Request (operator, 2026-11-30):** option 14 saves the file in the folder the CLI is run
+  from, which is the repository. Save it in the Downloads folder.
+- **Read from the code (planner, `33055d2`):** `runLaneCsv` writes to `--out`, or else to
+  `swarm-lanes-<username>-<YYYY-MM-DD>.csv` as a bare name, so it lands in the current
+  directory (D-075).
+- **Default folder:** the user's `Downloads` folder (home directory + `Downloads`). The file
+  name is unchanged. The CLI prints the full path, as it prints the path now.
+- **No Downloads folder:** the CLI does not create one. It saves in the current directory as
+  before and prints the path. (Planner assumption.)
+- **Unchanged:** `--out` wins and is used as given; `--json` reports the path; the server,
+  the file contents, options 1 to 13. No migration.
