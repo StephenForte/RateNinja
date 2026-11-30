@@ -18,10 +18,16 @@ async function view(t) {
 function progress(host) {
     const block = nodeWithClass(host, 'swarm-run-progress');
     assert.ok(block, 'progress block');
-    const [label, meter, counts] = block.children;
+    const label = block.children.find(node => node.className === 'swarm-run-progress-label');
+    const meter = block.children.find(node => node.tag === 'progress');
+    const counts = block.children.find(node => node.className === 'swarm-run-progress-counts');
+    assert.ok(label, 'progress label');
+    assert.equal(meter.tag, 'progress');
+    assert.ok(counts, 'progress counts');
+    assert.ok(block.children.indexOf(label) < block.children.indexOf(meter));
+    assert.ok(block.children.indexOf(meter) < block.children.indexOf(counts));
     assert.equal(host.children[1], block);
     assert.equal(host.children[2].tag, 'dl');
-    assert.equal(meter.tag, 'progress');
     assert.equal(meter.attributes['aria-label'], label.textContent);
     return { label: label.textContent, meter, counts: counts.children.map(node => node.textContent) };
 }

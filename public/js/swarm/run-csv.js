@@ -50,6 +50,107 @@ export function bookingLabel(lane, agent) {
     return { text: '', link: false };
 }
 
+const FINISHED = new Set(['completed', 'failed', 'cancelled']);
+const STATE_WORDS = { waiting: 'waiting', active: 'in progress', done: 'done', stopped: 'stopped' };
+
+function isFinished(agent) {
+    return FINISHED.has(agent?.status);
+}
+
+export function runSteps(run) {
+    const lanes = Array.isArray(run?.lanes) ? run.lanes : [];
+    const agents = Array.isArray(run?.agents) ? run.agents : [];
+    const status = run?.status;
+    const total = lanes.length;
+    let searched = 0;
+    let bookable = 0;
+    let bookingsFinished = 0;
+    for (const lane of lanes) {
+        const firstSearchFinished = agents.some(agent => agent.role === 'search'
+            && agent.lanePosition === lane.position
+            && Number(agent.attempt) === 1
+            && isFinished(agent));
+        if (firstSearchFinished) searched += 1;
+        const search = latestAgent(agents, lane.position, 'search');
+        if (lane.allowBookingRequest === true && search?.status === 'completed' && search.rateId) {
+            bookable += 1;
+            const booking = latestAgent(agents, lane.position, 'booking');
+            if (isFinished(booking)) bookingsFinished += 1;
+        }
+    }
+    const secondSearches = agents.filter(agent => agent.role === 'search' && Number(agent.attempt) === 2);
+    const secondFinished = secondSearches.filter(isFinished).length;
+    const runningSearches = agents.filter(agent => agent.role === 'search' && agent.status === 'running').length;
+    const runningBookings = agents.filter(agent => agent.role === 'booking' && agent.status === 'running').length;
+    const bookingAgent = agents.some(agent => agent.role === 'booking');
+    const bookingStep = lanes.some(lane => lane.allowBookingRequest === true);
+    const searchDone = searched === total;
+
+    const settle = state => {
+        if (status === 'failed' || status === 'cancelled') return state === 'active' ? 'stopped' : state;
+        if (status === 'completed' && state === 'active') return 'done';
+        return state;
+    };
+
+    const steps = [{
+        label: 'Search lanes',
+        detail: `${searched} of ${total}`,
+        state: settle(searchDone ? 'done' : 'active')
+    }];
+    if (secondSearches.length >= 1) {
+        const running = secondSearches.some(agent => agent.status === 'running');
+        steps.push({
+            label: 'Second searches',
+            detail: `${secondFinished} of ${secondSearches.length}`,
+            state: settle(running ? 'active' : 'done')
+        });
+    }
+    if (bookingStep) {
+        let state = 'active';
+        if (status === 'completed' || (bookable >= 1 && bookingsFinished === bookable && runningBookings === 0)) state = 'done';
+        else if (!searchDone && !bookingAgent) state = 'waiting';
+        const detail = bookable === 0 && searchDone
+            ? 'no lane has a rate to book'
+            : `${bookingsFinished} of ${bookable}`;
+        steps.push({ label: 'Request bookings', detail, state: settle(state) });
+    }
+    steps.push({
+        label: 'Summary',
+        detail: '',
+        state: status === 'completed' ? 'done' : 'waiting'
+    });
+
+    let now = null;
+    if (status === 'running') {
+        const parts = [];
+        if (runningSearches > 0) {
+            parts.push(`Searching ${runningSearches} ${runningSearches === 1 ? 'lane' : 'lanes'}`);
+        }
+        if (runningBookings > 0) {
+            parts.push(`Booking ${runningBookings} ${runningBookings === 1 ? 'lane' : 'lanes'}`);
+        }
+        now = parts.length ? parts.join(', ') : 'Master agent is deciding the next step';
+    }
+
+    const bar = !searchDone || !bookingStep || bookable === 0
+        ? { label: `Searched ${searched} of ${total} lanes`, value: Math.min(searched, total), max: total }
+        : {
+            label: `Bookings tried ${bookingsFinished} of ${bookable} lanes`,
+            value: Math.min(bookingsFinished, bookable),
+            max: bookable
+        };
+    const progress = laneProgress(run);
+    return {
+        steps: steps.map(step => ({ ...step, stateWord: STATE_WORDS[step.state] })),
+        now,
+        bar,
+        counts: [
+            ...Object.entries(progress.counts).map(([name, count]) => `${name} ${count}`),
+            `Bookings requested ${progress.bookingsRequested}`
+        ]
+    };
+}
+
 export function laneProgress(run) {
     const lanes = Array.isArray(run?.lanes) ? run.lanes : [];
     const agents = Array.isArray(run?.agents) ? run.agents : [];

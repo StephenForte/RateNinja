@@ -3464,3 +3464,78 @@ body {
     white-space: nowrap;
     text-transform: none;
 }
+
+/* R1-77 */
+.swarm-run-steps {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.swarm-run-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+}
+
+.swarm-run-step-words {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.swarm-run-step-mark {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: 0.8rem;
+    height: 0.8rem;
+    margin-top: 0.15rem;
+    border: 2px solid #8aa0a6;
+    border-radius: 50%;
+}
+
+.swarm-run-step-active .swarm-run-step-mark {
+    border-color: #c5dde3;
+    border-top-color: #0b6b7d;
+    animation: swarm-run-step-spin 1.6s linear infinite;
+}
+
+.swarm-run-step-done .swarm-run-step-mark {
+    border-color: #1d6141;
+    background: #1d6141;
+}
+
+.swarm-run-step-done .swarm-run-step-mark::after {
+    content: "";
+    display: block;
+    width: 0.2rem;
+    height: 0.4rem;
+    margin: 0.05rem 0 0 0.22rem;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.swarm-run-step-stopped .swarm-run-step-mark {
+    border-color: #9e2828;
+    border-radius: 2px;
+    background: linear-gradient(#9e2828, #9e2828) center / 60% 2px no-repeat;
+}
+
+.swarm-run-now {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+@keyframes swarm-run-step-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .swarm-run-step-active .swarm-run-step-mark {
+        animation: none;
+    }
+}
