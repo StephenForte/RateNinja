@@ -8,6 +8,8 @@ try {
 }
 
 const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const readline = require('node:readline');
 const { stdin, stdout, stderr } = require('node:process');
 const { cloudBbsSettings, postCloudBbs } = require('../lib/cloudbbs-post');
@@ -486,6 +488,13 @@ function laneCsvName(username, today) {
     return `swarm-lanes-${safe}-${today}.csv`;
 }
 
+function defaultLaneCsvPath(filename) {
+    const downloads = path.resolve(os.homedir(), 'Downloads');
+    return fs.statSync(downloads, { throwIfNoEntry: false })?.isDirectory()
+        ? path.join(downloads, filename)
+        : filename;
+}
+
 async function pickLaneUser(customers, ask) {
     customers.forEach((user, index) => {
         stdout.write(`${index + 1}. ${sampleLabel(user)} — ${user.companyName}\n`);
@@ -527,8 +536,10 @@ async function runLaneCsv({ ask = null, userId = null, seed = null, out = null, 
         stderr.write('The sample response was incomplete.\n');
         return 1;
     }
-    const outPath = out || laneCsvName(body.username, body.today);
+    let outPath;
     try {
+        const filename = laneCsvName(body.username, body.today);
+        outPath = out === null ? defaultLaneCsvPath(filename) : (out || filename);
         fs.writeFileSync(outPath, body.csv);
     } catch (error) {
         const message = error && error.message ? error.message : String(error);

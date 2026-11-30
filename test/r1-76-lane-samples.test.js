@@ -385,7 +385,7 @@ it('writes the CSV from the menu and from one-shot commands without printing the
         cwd: directory,
         baseUrl: app.baseUrl,
         dbPath: app.dbPath,
-        env: { RATE_NINJA_ADMIN_API_KEY: ADMIN_KEY }
+        env: { RATE_NINJA_ADMIN_API_KEY: ADMIN_KEY, HOME: directory, USERPROFILE: directory }
     });
     try {
         const listed = await cli(['list']);
@@ -415,7 +415,7 @@ it('writes the CSV from the menu and from one-shot commands without printing the
             cwd: cancelDir,
             baseUrl: app.baseUrl,
             dbPath: app.dbPath,
-            env: { RATE_NINJA_ADMIN_API_KEY: ADMIN_KEY }
+            env: { RATE_NINJA_ADMIN_API_KEY: ADMIN_KEY, HOME: cancelDir, USERPROFILE: cancelDir }
         });
         assert.equal(cancel.status, 0, cancel.stderr + cancel.stdout);
         assert.deepEqual(fs.readdirSync(cancelDir).filter(name => name.endsWith('.csv')), []);
