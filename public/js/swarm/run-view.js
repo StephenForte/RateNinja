@@ -1,6 +1,6 @@
 import { heading, paragraph, textCell } from '../dom.js';
 import { formatDollars } from '../money.js';
-import { bookingLabel, laneProgress, laneResultsCsv, laneResultsFilename, latestAgent, resultText, searchLabel } from './run-csv.js';
+import { bookingLabel, laneResultsCsv, laneResultsFilename, latestAgent, resultText, runSteps, searchLabel } from './run-csv.js';
 import { formatDuration, formatWhen } from './time.js';
 
 const BOOKING_REQUESTS = '/profile/booking-requests';
@@ -142,21 +142,44 @@ function runFacts(run, { showTokens, time }) {
     return facts;
 }
 
+const STEP_SPIN_MS = 1600;
+
+function runStep(step) {
+    const item = document.createElement('li');
+    item.className = `swarm-run-step swarm-run-step-${step.state}`;
+    const mark = document.createElement('span');
+    mark.className = 'swarm-run-step-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    if (step.state === 'active') {
+        mark.setAttribute('style', `animation-delay: -${Date.now() % STEP_SPIN_MS}ms`);
+    }
+    const words = document.createElement('span');
+    words.className = 'swarm-run-step-words';
+    words.textContent = step.detail ? `${step.label} ${step.detail}` : step.label;
+    const state = document.createElement('span');
+    state.className = 'visually-hidden';
+    state.textContent = step.stateWord;
+    item.append(mark, words, document.createTextNode(' '), state);
+    return item;
+}
+
 function runProgress(run) {
-    const { total, searched, counts, bookingsRequested } = laneProgress(run);
+    const view = runSteps(run);
     const block = document.createElement('div');
     block.className = 'swarm-run-progress';
-    const label = `Searched ${searched} of ${total} lanes`;
+    const steps = document.createElement('ol');
+    steps.className = 'swarm-run-steps';
+    for (const step of view.steps) steps.append(runStep(step));
+    block.append(steps);
+    if (view.now) block.append(paragraph('swarm-run-now', view.now));
     const progress = document.createElement('progress');
-    progress.max = total;
-    progress.value = searched;
-    progress.setAttribute('aria-label', label);
-    const list = document.createElement('ul');
-    list.className = 'swarm-run-progress-counts';
-    for (const [name, count] of Object.entries({ ...counts, 'Bookings requested': bookingsRequested })) {
-        list.append(textCell(`${name} ${count}`, 'li'));
-    }
-    block.append(paragraph('swarm-run-progress-label', label), progress, list);
+    progress.max = view.bar.max;
+    progress.value = view.bar.value;
+    progress.setAttribute('aria-label', view.bar.label);
+    const counts = document.createElement('ul');
+    counts.className = 'swarm-run-progress-counts';
+    for (const line of view.counts) counts.append(textCell(line, 'li'));
+    block.append(paragraph('swarm-run-progress-label', view.bar.label), progress, counts);
     return block;
 }
 
