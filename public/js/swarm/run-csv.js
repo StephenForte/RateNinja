@@ -84,10 +84,21 @@ export function runSteps(run) {
     const runningBookings = agents.filter(agent => agent.role === 'booking' && agent.status === 'running').length;
     const bookingAgent = agents.some(agent => agent.role === 'booking');
     const bookingStep = lanes.some(lane => lane.allowBookingRequest === true);
-    const searchDone = searched === total;
+    // A failed, cancelled, or interrupted run closes any agent that was still running,
+    // giving it the run's finish time. Those rows are finished in the count, and the
+    // step they belonged to was in progress.
+    const closedStatus = status === 'cancelled' ? 'cancelled' : 'failed';
+    const runEnded = status === 'failed' || status === 'cancelled' || status === 'interrupted';
+    const closedByRun = agent => runEnded
+        && agent.status === closedStatus
+        && run.finishedAt != null
+        && agent.finishedAt === run.finishedAt;
+    const firstClosed = agents.some(agent => agent.role === 'search' && Number(agent.attempt) === 1 && closedByRun(agent));
+    const searchDone = searched === total && !firstClosed;
+    const bookingLive = runningBookings > 0 || agents.some(agent => agent.role === 'booking' && closedByRun(agent));
 
     const settle = state => {
-        if (status === 'failed' || status === 'cancelled') return state === 'active' ? 'stopped' : state;
+        if (runEnded) return state === 'active' ? 'stopped' : state;
         if (status === 'completed' && state === 'active') return 'done';
         return state;
     };
@@ -98,7 +109,7 @@ export function runSteps(run) {
         state: settle(searchDone ? 'done' : 'active')
     }];
     if (secondSearches.length >= 1) {
-        const running = secondSearches.some(agent => agent.status === 'running');
+        const running = secondSearches.some(agent => agent.status === 'running' || closedByRun(agent));
         steps.push({
             label: 'Second searches',
             detail: `${secondFinished} of ${secondSearches.length}`,
@@ -107,7 +118,7 @@ export function runSteps(run) {
     }
     if (bookingStep) {
         let state = 'active';
-        if (status === 'completed' || (bookable >= 1 && bookingsFinished === bookable && runningBookings === 0)) state = 'done';
+        if (status === 'completed' || (bookable >= 1 && bookingsFinished === bookable && !bookingLive)) state = 'done';
         else if (!searchDone && !bookingAgent) state = 'waiting';
         const detail = bookable === 0 && searchDone
             ? 'no lane has a rate to book'

@@ -208,6 +208,65 @@ test('cancelling mid search and failing mid booking stop only the step in progre
     assertBar(failed.bar, 'Bookings tried 3 of 12 lanes', 3, 12);
 });
 
+test('agents closed with the run leave the step that was underway stopped', async () => {
+    const ended = '2026-11-30T09:20:00.000Z';
+    const earlier = '2026-11-30T09:10:00.000Z';
+    const cancelAgents = [1, 2, 3, 4].map(position => agent('search', position, 1, 'cancelled', { finishedAt: ended }));
+    const cancelled = await stepsOf(stepsRun({
+        status: 'cancelled', laneCount: 4, allow: () => true, agents: cancelAgents, finishedAt: ended
+    }));
+    assertState(byLabel(cancelled.steps, 'Search lanes'), 'stopped');
+    assert.equal(byLabel(cancelled.steps, 'Search lanes').detail, '4 of 4');
+    assertState(byLabel(cancelled.steps, 'Request bookings'), 'waiting');
+    assert.equal(cancelled.now, null);
+    assertBar(cancelled.bar, 'Searched 4 of 4 lanes', 4, 4);
+
+    const failAgents = [
+        agent('search', 1, 1, 'completed', { rateId: 'rate-1', finishedAt: earlier }),
+        agent('search', 1, 2, 'failed', { finishedAt: ended }),
+        agent('booking', 1, 1, 'failed', { finishedAt: ended })
+    ];
+    const failed = await stepsOf(stepsRun({
+        status: 'failed', laneCount: 1, allow: () => true, agents: failAgents, finishedAt: ended
+    }));
+    assertState(byLabel(failed.steps, 'Search lanes'), 'done');
+    assertState(byLabel(failed.steps, 'Second searches'), 'stopped');
+    assert.equal(byLabel(failed.steps, 'Second searches').detail, '1 of 1');
+    assertState(byLabel(failed.steps, 'Request bookings'), 'stopped');
+    assertState(byLabel(failed.steps, 'Summary'), 'waiting');
+
+    const lastBooking = [
+        agent('search', 1, 1, 'completed', { rateId: 'rate-1', finishedAt: earlier }),
+        agent('booking', 1, 1, 'failed', { finishedAt: ended })
+    ];
+    const closedBooking = await stepsOf(stepsRun({
+        status: 'failed', laneCount: 1, allow: () => true, agents: lastBooking, finishedAt: ended
+    }));
+    assertState(byLabel(closedBooking.steps, 'Request bookings'), 'stopped');
+    assert.equal(byLabel(closedBooking.steps, 'Request bookings').detail, '1 of 1');
+
+    const earlierBooking = [
+        agent('search', 1, 1, 'completed', { rateId: 'rate-1', finishedAt: earlier }),
+        agent('booking', 1, 1, 'failed', { finishedAt: earlier })
+    ];
+    const alreadyFinished = await stepsOf(stepsRun({
+        status: 'failed', laneCount: 1, allow: () => true, agents: earlierBooking, finishedAt: ended
+    }));
+    assertState(byLabel(alreadyFinished.steps, 'Request bookings'), 'done');
+
+    const interrupted = await stepsOf(stepsRun({
+        status: 'interrupted',
+        laneCount: 2,
+        allow: () => false,
+        agents: [agent('search', 1, 1, 'failed', { finishedAt: ended })],
+        finishedAt: ended
+    }));
+    assertState(byLabel(interrupted.steps, 'Search lanes'), 'stopped');
+    assert.equal(byLabel(interrupted.steps, 'Search lanes').detail, '1 of 2');
+    assert.equal(interrupted.steps.some(step => step.state === 'active'), false);
+    assert.equal(interrupted.now, null);
+});
+
 test('a rate on a lane that cannot book is outside Y, and a second search can bring a lane in', async () => {
     const agents = [
         agent('search', 1, 1, 'completed', { rateId: 'kept-out' }),
