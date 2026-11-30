@@ -1698,3 +1698,49 @@ any scope the client was not allowed.
 - **File:** the 13 columns of D-068 in order, LF line ends, no BOM, RFC 4180 quoting;
   default name `swarm-lanes-<username>-<YYYY-MM-DD>.csv` in the current directory.
 - **Unchanged:** options 1 to 13, the upload, the wizard, the engine, the caps. No migration.
+
+### D-076 — Swarm run page: steps of the run, and a progress bar that follows the step (2026-11-30; R1-77)
+
+- **Request (operator, 2026-11-30):** while a swarm runs, the bar reaches 100 when all lanes
+  are searched and stays there during booking; it should restart for the next task. Also show
+  what the master agent is doing, like a checklist that ticks off as it works.
+- **Read from the code (planner, `66e277e`):** `runProgress` shows only "Searched X of N
+  lanes". The run detail already carries what is needed: one agent row per search (attempt 1,
+  and attempt 2 for a second search on another destination or date), one per booking agent,
+  and the master agent's row. The master's own notes are posted to the run thread and are not
+  stored with the run, so they are not shown here. A booking the caps refuse before a booking
+  agent starts leaves no row.
+- **Steps (both run pages, under the header, for a run with at least one lane):** a list,
+  each step waiting, in progress, done, or stopped:
+  1. Search lanes: "X of N". Done when every lane's first search has finished.
+  2. Second searches: shown only once one exists: "X of Y" finished of started.
+  3. Request bookings: shown only when a lane allows booking: "X of Y", where Y is the lanes
+     that allow booking and whose latest search reported a rate, and X is those whose booking
+     agent has finished. In progress once searching is done.
+  4. Summary: done when the run completes.
+  When a run fails or is cancelled, the step it was on is marked stopped and later steps stay
+  waiting.
+- **Now line:** one line in words while the run is running: the agents at work ("Searching 5
+  lanes", "Booking 1 lane"), or "Master agent is deciding the next step" when no search or
+  booking agent is running.
+- **Bar:** follows the step in progress: "Searched X of N lanes", then "Bookings tried X of Y
+  lanes" starting again from 0. With no lane to book it stays on search. On an ended run it
+  shows the last step that had numbers, as they ended; it is not forced to full.
+- **Unchanged:** the six counts (D-074), badges, refresh behaviour, header, facts, Lane
+  results, CSV, Agent activity, the API, the engine. No migration.
+- **Not in this task:** showing the master's notes (needs the engine to store them; a
+  migration), and recording bookings the caps refused before an agent started.
+
+### D-077 — Admin CLI option 14 saves the sample CSV in the Downloads folder (2026-11-30; R1-78)
+
+- **Request (operator, 2026-11-30):** option 14 saves the file in the folder the CLI is run
+  from, which is the repository. Save it in the Downloads folder.
+- **Read from the code (planner, `33055d2`):** `runLaneCsv` writes to `--out`, or else to
+  `swarm-lanes-<username>-<YYYY-MM-DD>.csv` as a bare name, so it lands in the current
+  directory (D-075).
+- **Default folder:** the user's `Downloads` folder (home directory + `Downloads`). The file
+  name is unchanged. The CLI prints the full path, as it prints the path now.
+- **No Downloads folder:** the CLI does not create one. It saves in the current directory as
+  before and prints the path. (Planner assumption.)
+- **Unchanged:** `--out` wins and is used as given; `--json` reports the path; the server,
+  the file contents, options 1 to 13. No migration.
