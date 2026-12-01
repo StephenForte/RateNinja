@@ -1893,3 +1893,25 @@ any scope the client was not allowed.
 - **Healing what is built:** the next build after this ships fills the empty days from that
   day forward (17, 24, 31 December, 7 and 14 January if the inference holds). The scheduled
   run on 15 December does it; a manual run sooner also reaches 10 December.
+
+### D-082 — Run CSV shows refused bookings; operator answers on the open questions (2026-12-02; R1-83)
+
+- **Operator answers (2026-12-02) to the questions left open in D-078 to D-081:**
+  - D-079: 90 days is the most the data may reach ahead. Confirmed.
+  - D-080: no cap on a price jump from a benchmark. The 45-day age limit was not answered and
+    stands as decided.
+  - D-081: a weekday with no sailings in the data is filled. Confirmed. The 56-day look-back
+    was not answered and stands as decided.
+  - D-078: the run CSV should show refused bookings. This decision.
+- **Read from the code (planner, `6f94558`):** `laneResultsCsv` in
+  `public/js/swarm/run-csv.js` writes 13 columns; the Booking column comes from
+  `bookingLabel(lane, agent)`, which says "Not attempted" for a lane with no booking agent,
+  including one refused before an agent started. The page shows such a lane as "Not booked"
+  with the reason from `refusalWords` in `run-view.js`.
+- **Booking column:** for a lane that allows booking, has no booking agent, and has a stored
+  refusal, the cell reads `Not booked: <reason>` with the page's words for the latest refusal
+  ("total slots cap reached", "total spend cap reached", "price outside your range", otherwise
+  "booking was refused"). Every other lane's cell is as now.
+- **One wording:** the reason words live in one exported function used by the page and the CSV.
+- **Unchanged:** the 13 columns and their order, the other columns, the file name, runs with
+  no refusals (byte-for-byte the same file), the page, the engine. No migration.
