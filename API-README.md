@@ -260,3 +260,48 @@ less than 24 hours ago), or `beyond_limit` (the window ends more than 90 UTC
 days ahead). An owner with `status: "failed"` rolled back its changes. Other
 owners can still complete. GET does not write any data or audit events.
 `Admin → Data` history lists each recorded operation under **Automatic pull-forward**.
+A planned or completed owner also includes `benchmarks`: `lanesPriced`,
+`lanesKept` (`none` and `tooOld`), and `oldestAsOf` (the oldest benchmark date
+used, or null). The rates data operation stores the same counts. With an empty
+benchmark table every copied lane is counted as `none` and prices stay as copied.
+
+## Rate benchmarks (D-080)
+
+`GET /api/admin/v1/data/rate-benchmarks` lists stored rows, sorted by origin
+then destination. `PUT` on the same path replaces the lanes named in
+`{ "rows": [ ... ] }` and leaves every other lane in place. Both require
+`X-Admin-API-Key`. A session cookie is not accepted. PUT writes one audit
+event, `admin_rate_benchmarks_write`, whose detail is the row count only.
+
+Each row is `originPort`, `destinationPort`, `rate20d`, `rate40d`, `rate40hc`,
+`asOf`, and `source`. Ports are non-empty text and match without regard to
+case. A rate is null or a number greater than 0 and at most 1000000, and at
+least one rate is required. `asOf` is a real `YYYY-MM-DD` date that is not in
+the future. `source` is text of at most 200 characters; it is a label, not a
+named market index. One request may not name a lane twice and may not contain
+more than 5000 rows. If any row is refused, nothing is written. The error
+names the row.
+
+The numbers below are invented examples:
+
+```json
+{
+  "rows": [{
+    "originPort": "Port Example",
+    "destinationPort": "Port Sample",
+    "rate20d": 111,
+    "rate40d": null,
+    "rate40hc": 333,
+    "asOf": "2026-11-01",
+    "source": "example-fixture"
+  }]
+}
+```
+
+When the automatic pull-forward copies a lane, a benchmark is usable when its
+ports match and `asOf` is at most 45 days before the run date (UTC). For each
+container size, the copy's price becomes `round(benchmark × price / mean)`,
+where the mean is that size across the lane's copied rates that have a price.
+A null benchmark for that size, no priced rates, or a mean of 0 keeps the
+copied prices. A null price stays null. A lane with no row, or a row older
+than 45 days, keeps its prices. The figures live in the database only.

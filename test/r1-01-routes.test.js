@@ -257,7 +257,9 @@ describe('r1-01 routes and exact documents', { concurrency: 1 }, () => {
             } else if (name === 'admin-data') {
                 assert.deepEqual(mod.routes.map(route => [route.method, route.path, route.access]), [
                     ['GET', '/api/admin/v1/data/auto-pull-forward', 'public'],
-                    ['POST', '/api/admin/v1/data/auto-pull-forward', 'public']
+                    ['POST', '/api/admin/v1/data/auto-pull-forward', 'public'],
+                    ['GET', '/api/admin/v1/data/rate-benchmarks', 'public'],
+                    ['PUT', '/api/admin/v1/data/rate-benchmarks', 'public']
                 ]);
             } else if (name === 'admin-reference') {
                 assert.equal(mod.routes.length, 7);
