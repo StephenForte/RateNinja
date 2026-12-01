@@ -1865,3 +1865,31 @@ any scope the client was not allowed.
 - **Effect to expect:** the first priced run moves every benchmarked lane to the index level
   at once. Saved swarms and managed agents with a price range set against today's prices may
   stop matching.
+
+### D-081 — Automatic pull-forward: sailings for every weekday, and gaps filled (2026-12-01; R1-82)
+
+- **Finding (planner, production, read-only, 2026-12-01, after the first build):** upcoming
+  sailings went from 6,216 to 27,972 (+21,756, as planned), but the last departure is
+  2027-01-13, not 2027-01-14, a Thursday; and 21,756 = 3.5 x 6,216, which fits 777 sailings on
+  8 of the 10 days from 3 to 12 December with none on Thursday 10 December. Inferred from
+  totals; no read shows sailings per day. If right, the week D-079 copies has no Thursday, so
+  no Thursday in a built window has sailings and each later build repeats it. The operator
+  asked for a fix.
+- **Planner error recorded:** D-079 assumed the latest seven days hold sailings on every
+  weekday. Production data does not.
+- **Source day, per weekday (replaces D-079's "source week"):** a day to fill copies the
+  owner's live sailings of the most recent earlier date with the same weekday that has any,
+  looking back at most 56 days. Days are filled in date order, so a day filled in this run can
+  be the source for a later one. No such date: the day stays empty and is reported.
+- **Gaps before the window:** every day from today (UTC) to the latest existing departure that
+  has no live sailings for the owner is filled the same way. Days that have sailings are left
+  exactly as they are; nothing there is replaced.
+- **After the latest departure, to the window end:** as D-079 (existing sailings there are
+  soft-deleted first, then every day is filled), with the new source rule.
+- **Reporting:** the plan and the result give, for sailings, how many gap days were filled and
+  the dates from today to the window end that still have none.
+- **Unchanged:** rates, prices (D-080), the window, both brakes, one sailings operation per
+  owner per run with Undo, the cron. No migration.
+- **Healing what is built:** the next build after this ships fills the empty days from that
+  day forward (17, 24, 31 December, 7 and 14 January if the inference holds). The scheduled
+  run on 15 December does it; a manual run sooner also reaches 10 December.
