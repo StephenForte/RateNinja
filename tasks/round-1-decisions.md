@@ -1793,7 +1793,7 @@ any scope the client was not allowed.
   reach the web service's disk, so the job must call the web service (as the CloudBBS cron does).
 - **Where it runs:** `POST /api/admin/v1/data/auto-pull-forward` (admin key) does the work in
   the web service; `GET` on the same path returns the plan and writes nothing. CLI menu 15 and
-  one-shot `auto-pull-forward [--yes] [--force] [--json]`. A second Render cron service,
+  one-shot `auto-pull-forward [--yes] [--json]`. A second Render cron service,
   `rate-ninja-auto-pull-forward`, runs the one-shot at 01:23 UTC on the 1st and 15th of each
   month (cron cannot say "every 14 days"; planner choice).
 - **Anchor date, per contract owner:** for each lane (origin, destination) take the latest
@@ -1801,11 +1801,14 @@ any scope the client was not allowed.
   one on a tie. (Planner reading of "average oldest".)
 - **Window:** starts the day after the anchor, or today (UTC) if that day has passed; ends one
   calendar month later, less a day (15 Dec to 14 Jan).
-- **When it does nothing:** the anchor is more than 21 days after today. The run on the 15th
-  normally finds this and reports "covered until <date>"; it is the retry when the run on the
-  1st failed. `--force` skips this check. A window ending more than 90 days out is refused.
-  (Planner choice: without it each fortnightly run adds a month and the data runs ahead about
-  16 days per run.)
+- **When it does nothing (changed 2026-12-01, same day, by the operator):** every run builds
+  the month after the anchor, so the run on 15 December builds 15 January to 14 February. The
+  first version skipped a run when rates already reached more than 21 days ahead; the operator
+  wants the second run to build too. Two brakes remain. A window that would end more than 90
+  days after today is not built (reason `beyond_limit`, not an error): the data reaches about
+  three months ahead after four runs and then grows about one month per month. An owner with
+  an automatic pull-forward recorded in the last 24 hours is skipped (reason `recent_run`), so
+  a job fired twice does not build two months (planner addition). There is no `--force`.
 - **Rates:** for each lane, every live rate that expires on the lane's latest expiration date
   is copied once: same fields including `max_slots_allowed`, effective on the window start,
   expiring on the window end, prices unchanged in R1-80. Live rates of that owner whose
@@ -1852,7 +1855,9 @@ any scope the client was not allowed.
 - **Reporting:** the plan and the result say, per owner, how many lanes were priced from a
   benchmark, how many kept their prices and why, and the oldest `as_of` used.
 - **Not automatic:** prices are as fresh as the last file loaded. The planner collects the
-  file in the operator's browser when asked.
+  file in the operator's browser when asked. First file collected 2026-12-01: 133 of 182 lanes on
+  the index; the operator had the 13 "USEC" lanes with a New York figure given New York's
+  values (146 rows). Yangon (13 lanes) and 23 thin lanes have none and keep their prices.
 - **Never in the repository:** benchmark figures are third-party data. They live in the
   database only; fixtures use invented numbers (D-023). The operator checks that the index's
   terms allow storing its figures.
