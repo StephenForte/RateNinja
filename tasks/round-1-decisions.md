@@ -1824,3 +1824,38 @@ any scope the client was not allowed.
   the copied prices; a later task fills it once the source is decided.
 - **Cost:** one more Render cron service on the starter plan, billed for run time; two short
   runs a month.
+
+### D-080 — Automatic pull-forward prices come from a stored benchmark table (2026-12-01; R1-81)
+
+- **Request (operator, 2026-12-01):** estimate a rate for each lane from
+  starboardfreightindex.com or similar. Offered a stored table, an API from the index, or no
+  index, the operator chose the stored table.
+- **Read from the site (planner, operator's signed-in Chrome, 2026-12-01):** 3,446 lanes; one
+  page per lane with the 20ft, 40ft and 40HC median, low, high and 30-day change, freight
+  charges included, port to port. The figures come from sign-in-gated requests; no public API
+  was seen, and an anonymous visitor gets one lookup. A Render cron cannot read it.
+- **Storage (migration 023):** table `rate_benchmarks`: `id`, `origin_port`,
+  `destination_port`, `rate_20d`, `rate_40d`, `rate_40hc`, `as_of` (date), `source`,
+  `loaded_at`; one row per lane (origin and destination compared without case). Port names are
+  ours, as they appear on rates; whoever builds the file maps the index's names to them.
+- **Loading:** `PUT /api/admin/v1/data/rate-benchmarks` (admin key) takes rows and replaces
+  the row of each lane it names; lanes it does not name are kept. `GET` lists them. CLI option
+  16 and one-shot `rate-benchmarks [--file PATH] [--yes] [--json]` reads a CSV with the header
+  `Origin Port,Destination Port,Rate 20D,Rate 40D,Rate 40HC,As Of,Source` and sends it;
+  without `--file` it lists what is stored. An audit event records the count.
+- **Pricing in the job (replaces D-079's "prices unchanged"):** for a lane with a benchmark
+  whose `as_of` is at most 45 days before the run, each container size is priced separately:
+  the mean of that size over the lane's copied rates becomes the benchmark, and each rate
+  keeps its ratio to that mean (new price = benchmark x old price / old mean, rounded to a
+  whole dollar). A size with no benchmark value, no priced rates or a zero mean keeps its
+  prices. A lane with no benchmark, or an older one, keeps its prices.
+- **Reporting:** the plan and the result say, per owner, how many lanes were priced from a
+  benchmark, how many kept their prices and why, and the oldest `as_of` used.
+- **Not automatic:** prices are as fresh as the last file loaded. The planner collects the
+  file in the operator's browser when asked.
+- **Never in the repository:** benchmark figures are third-party data. They live in the
+  database only; fixtures use invented numbers (D-023). The operator checks that the index's
+  terms allow storing its figures.
+- **Effect to expect:** the first priced run moves every benchmarked lane to the index level
+  at once. Saved swarms and managed agents with a price range set against today's prices may
+  stop matching.
