@@ -221,6 +221,63 @@ function laneStatusCell(label, className, requested = false) {
     return cell;
 }
 
+function refusalWords(reason) {
+    if (reason === 'slots_cap') return 'total slots cap reached';
+    if (reason === 'spend_cap') return 'total spend cap reached';
+    if (reason === 'price_out_of_range') return 'price outside your range';
+    return 'booking was refused';
+}
+
+function latestRefusal(run, position) {
+    const rows = Array.isArray(run?.refusedBookings) ? run.refusedBookings : [];
+    let chosen = null;
+    for (const row of rows) {
+        if (row && row.lanePosition === position) chosen = row;
+    }
+    return chosen;
+}
+
+function refusedBookingCell(refusal) {
+    const cell = document.createElement('td');
+    cell.className = 'swarm-lane-booking';
+    const badge = document.createElement('span');
+    badge.className = 'agent-status';
+    badge.textContent = 'Not booked';
+    const reason = document.createElement('span');
+    reason.className = 'swarm-refusal-reason';
+    reason.textContent = refusalWords(refusal.reason);
+    cell.append(badge, document.createTextNode(' '), reason);
+    return cell;
+}
+
+function masterNotes(run, time) {
+    const notes = Array.isArray(run?.notes) ? run.notes : [];
+    if (!notes.length) return null;
+    const block = document.createElement('section');
+    block.className = 'swarm-run-notes';
+    const title = heading('Master agent notes');
+    title.className = 'swarm-notes-heading';
+    const list = document.createElement('ol');
+    list.className = 'swarm-notes-list';
+    for (const item of notes) {
+        const row = document.createElement('li');
+        row.className = 'swarm-run-note';
+        const when = timeText(item?.at, time);
+        const stamp = document.createElement('time');
+        stamp.className = 'swarm-note-time';
+        stamp.textContent = when.text;
+        if (when.title) stamp.setAttribute('title', when.title);
+        if (item?.at != null && item.at !== '') stamp.setAttribute('datetime', String(item.at));
+        const body = document.createElement('p');
+        body.className = 'swarm-note-text';
+        body.textContent = item?.note == null ? '' : String(item.note);
+        row.append(stamp, body);
+        list.append(row);
+    }
+    block.append(title, list);
+    return block;
+}
+
 function bookingLaneCell(label) {
     const cell = laneStatusCell(label.text, 'swarm-lane-booking', label.link);
     if (!label.link) return cell;
@@ -253,6 +310,7 @@ function renderLaneTable(lanes, run) {
     for (const lane of lanes) {
         const search = latestAgent(agents, lane.position, 'search');
         const booking = latestAgent(agents, lane.position, 'booking');
+        const refusal = booking ? null : latestRefusal(run, lane.position);
         const row = document.createElement('tr');
         const price = search && search.price != null && search.price !== ''
             ? formatDollars(search.price, '')
@@ -266,7 +324,7 @@ function renderLaneTable(lanes, run) {
             textCell(lane.priority || '', 'td'),
             laneStatusCell(searchLabel(search, run.status), 'swarm-lane-search'),
             textCell(price, 'td', 'swarm-lane-price'),
-            bookingLaneCell(bookingLabel(lane, booking)),
+            refusal ? refusedBookingCell(refusal) : bookingLaneCell(bookingLabel(lane, booking)),
             result
         );
         body.append(row);
@@ -328,6 +386,8 @@ export function renderRunDetail(host, run, { onCancel, showTokens, showSwarmName
     host.append(header);
     if (Array.isArray(run.lanes) && run.lanes.length > 0) host.append(runProgress(run));
     host.append(runFacts(run, { showTokens, time }));
+    const notes = masterNotes(run, time);
+    if (notes) host.append(notes);
     let laneHeading;
     let laneWrapper;
     if (Array.isArray(run.lanes)) {

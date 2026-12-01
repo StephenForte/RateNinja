@@ -68,7 +68,7 @@ it('migrates populated 020 data and backs it up, then recovers only running rows
     db = new DatabaseSync(dbPath);
     assert.deepEqual(hashes(), before);
     const applied = migration();
-    assert.equal(applied.id, '021');
+    assert.equal(applied.id, '022');
     const backups = () => fs.readdirSync(path.join(directory, 'backups')).filter(name => name.endsWith('-pre-021.db'));
     const firstBackups = backups();
     assert.equal(firstBackups.length, 1);

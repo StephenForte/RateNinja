@@ -3539,3 +3539,41 @@ body {
         animation: none;
     }
 }
+
+/* R1-79 */
+.swarm-run-notes {
+    min-width: 0;
+    margin: 0 0 16px;
+}
+
+.swarm-notes-heading {
+    margin: 0 0 8px;
+}
+
+.swarm-notes-list {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.swarm-run-note {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.swarm-note-time {
+    font-size: .875rem;
+}
+
+.swarm-note-text {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.swarm-refusal-reason {
+    overflow-wrap: anywhere;
+}
