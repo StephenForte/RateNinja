@@ -81,7 +81,9 @@ export function runSteps(run) {
         if (lane.allowBookingRequest === true && search?.status === 'completed' && search.rateId) {
             bookable += 1;
             const booking = latestAgent(agents, lane.position, 'booking');
-            const refused = laneRefused(run, lane.position);
+            // A retry after an agent starts stores already_booked or
+            // booking_agent_already_started. That lane was booked, not refused.
+            const refused = !booking && laneRefused(run, lane.position);
             if (isFinished(booking) || refused) bookingsTried += 1;
             if (refused) refusedLanes += 1;
         }

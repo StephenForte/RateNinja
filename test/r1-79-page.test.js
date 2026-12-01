@@ -124,4 +124,30 @@ test('runSteps counts a refusal as tried and can fill the bar', async () => {
     assert.equal(step.state, 'active');
     assert.equal(underway.bar.value, 1);
     assert.equal(underway.bar.max, 2);
+
+    const booked = stepsRun({
+        laneCount: 1,
+        allow: () => true,
+        agents: [searched(1), agent('booking', 1, 1, 'completed', { bookingRequestId: 'br-1' })],
+        refusedBookings: [
+            { at: '2026-12-01T15:04:00.000Z', lanePosition: 1, rateId: 'rate-1', reason: 'already_booked' }
+        ]
+    });
+    const retry = runSteps(booked).steps.find(item => item.label === 'Request bookings');
+    assert.equal(retry.detail, '1 of 1');
+    assert.equal(retry.state, 'done');
+
+    const started = stepsRun({
+        laneCount: 1,
+        allow: () => true,
+        agents: [searched(1), agent('booking', 1, 1, 'running')],
+        refusedBookings: [
+            { at: '2026-12-01T15:04:00.000Z', lanePosition: 1, rateId: 'rate-1', reason: 'booking_agent_already_started' }
+        ]
+    });
+    const live = runSteps(started);
+    const liveStep = live.steps.find(item => item.label === 'Request bookings');
+    assert.equal(liveStep.detail, '0 of 1');
+    assert.equal(liveStep.state, 'active');
+    assert.equal(live.bar.value, 0);
 });
