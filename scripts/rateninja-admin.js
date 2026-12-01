@@ -25,6 +25,7 @@ const MANAGED_AGENT_PROMPTS_MENU_INDEX = 11;
 const MANAGED_AGENTS_RUN_MENU_INDEX = 12;
 const SAMPLE_AGENTS_MENU_INDEX = 13;
 const LANE_CSV_MENU_INDEX = 14;
+const AUTO_PULL_FORWARD_MENU_INDEX = 15;
 const SAMPLE_PRESETS = ['alan', 'bob', 'testbuyer'];
 
 const COMMANDS = [
@@ -84,7 +85,7 @@ const FILTER_TO_QUERY = {
 function usage() {
     const names = COMMANDS.map(command => command.name).join('|');
     stderr.write(
-        `Usage: node scripts/rateninja-admin.js [list|${names}|post-cloudbbs|client-agent|managed-agent-prompts|managed-agents-run|managed-agents-samples|swarm-lane-csv] [--company ID] [--carrier X] [--origin-port X] [--destination-port X] [--page N] [--page-size N] [--json] [--yes] [--user ID] [--seed SEED] [--out PATH]\n`
+        `Usage: node scripts/rateninja-admin.js [list|${names}|post-cloudbbs|client-agent|managed-agent-prompts|managed-agents-run|managed-agents-samples|swarm-lane-csv|auto-pull-forward] [--company ID] [--carrier X] [--origin-port X] [--destination-port X] [--page N] [--page-size N] [--json] [--yes] [--user ID] [--seed SEED] [--out PATH]\n`
     );
 }
 
@@ -115,6 +116,7 @@ function printMenu() {
     stdout.write(`${MANAGED_AGENTS_RUN_MENU_INDEX}. Run managed agents\n`);
     stdout.write(`${SAMPLE_AGENTS_MENU_INDEX}. Queue sample managed agents\n`);
     stdout.write(`${LANE_CSV_MENU_INDEX}. Create sample swarm lane CSV\n`);
+    stdout.write(`${AUTO_PULL_FORWARD_MENU_INDEX}. Pull rates and sailings forward\n`);
 }
 
 function findCommand(name) {
@@ -125,6 +127,14 @@ function parseArgs(argv) {
     if (argv.length === 0) return { mode: 'menu' };
     const commandName = argv[0];
     if (commandName === 'list') return { mode: 'list' };
+    if (commandName === 'auto-pull-forward') {
+        const flags = argv.slice(1);
+        if (flags.some(flag => flag !== '--yes' && flag !== '--json')) {
+            usage();
+            process.exit(2);
+        }
+        return { mode: commandName, yes: flags.includes('--yes'), json: flags.includes('--json') };
+    }
     if (commandName === 'managed-agent-prompts') {
         if (argv.length === 1 || (argv.length === 2 && argv[1] === '--json')) {
             return { mode: commandName, json: argv.length === 2 };
@@ -653,6 +663,36 @@ async function runSampleAgents({ confirmed, ask = null, userIds = [], json = fal
     return failed ? 1 : 0;
 }
 
+async function runAutoPullForward({ confirmed = false, json = false } = {}) {
+    const method = confirmed ? 'POST' : 'GET';
+    const result = await adminFetch('/api/admin/v1/data/auto-pull-forward', { method });
+    if (!result.ok || !Array.isArray(result.body?.owners)) {
+        stderr.write(`Automatic pull-forward: ${sampleError(result)}\n`);
+        return null;
+    }
+    const { today, owners } = result.body;
+    if (json) {
+        stdout.write(`${JSON.stringify(result.body)}\n`);
+    } else {
+        stdout.write(`Automatic pull-forward ${confirmed ? 'result' : 'plan'} (${today} UTC)\n`);
+        if (!owners.length) stdout.write('No contract owners.\n');
+        for (const owner of owners) {
+            if (owner.status === 'skipped' || owner.status === 'failed') {
+                stdout.write(`${owner.ownerId}: ${owner.status} (${owner.reason})\n`);
+                continue;
+            }
+            const rangeText = range => `${range.start} to ${range.end}`;
+            const countText = data => `${data.copied} copied, ${data.replaced} replaced`
+                + (data.operationId ? ` (operation ${data.operationId})` : '');
+            stdout.write(`${owner.ownerId}: ${owner.status}, anchor ${owner.anchorDate}\n`);
+            stdout.write(`  Rates ${rangeText(owner.window)}: ${countText(owner.rates)}\n`);
+            const sailingRange = owner.fillRange ? rangeText(owner.fillRange) : owner.sailings.reason;
+            stdout.write(`  Sailings ${sailingRange}: ${countText(owner.sailings)}\n`);
+        }
+    }
+    return owners;
+}
+
 async function runMenu() {
     const prompter = createPrompter();
     try {
@@ -693,6 +733,13 @@ async function runMenu() {
                 await runLaneCsv({ ask: prompter.ask });
                 continue;
             }
+            if (choice === String(AUTO_PULL_FORWARD_MENU_INDEX)) {
+                const plan = await runAutoPullForward();
+                if (plan && isAffirmative(await prompter.ask('Pull rates and sailings forward? [y/N] '))) {
+                    await runAutoPullForward({ confirmed: true });
+                }
+                continue;
+            }
             const index = Number(choice);
             const command = Number.isInteger(index) && index >= 1 && index <= COMMANDS.length
                 ? COMMANDS[index - 1]
@@ -716,6 +763,11 @@ async function main() {
         process.exit(await runClientAgent({ confirmed: Boolean(parsed.yes) }));
     }
     requireAdminKey();
+    if (parsed.mode === 'auto-pull-forward') {
+        const owners = await runAutoPullForward({ confirmed: parsed.yes, json: parsed.json });
+        process.exitCode = !owners || owners.some(owner => owner.status === 'failed') ? 1 : 0;
+        return;
+    }
     if (parsed.mode === 'managed-agent-prompts') {
         process.exitCode = await previewManagedAgentPrompts({ baseUrl: baseUrl(), json: parsed.json });
         return;

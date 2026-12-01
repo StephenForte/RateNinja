@@ -224,13 +224,17 @@ function startHangingCloudBbs() {
 }
 
 describe('R1-44 render.yaml cron service', () => {
-    it('appends one cron service and leaves the web service env unchanged', () => {
+    it('includes both named cron services and leaves the web service env unchanged', () => {
         const blueprint = readBlueprint();
         const cron = cronBlocks(blueprint);
-        assert.equal(cron.length, 1);
+        assert.equal(cron.length, 2);
+        assert.deepEqual(cron.map(block => field(block, 'name')).sort(), [
+            'rate-ninja-auto-pull-forward',
+            CRON_NAME
+        ]);
         assert.equal(serviceBlocks(WEB_SERVICE_ON_MAIN).length, 1);
         assert.equal(cronBlocks(WEB_SERVICE_ON_MAIN).length, 0);
-        const block = cron[0];
+        const block = cron.find(service => field(service, 'name') === CRON_NAME);
         assert.equal(field(block, 'name'), CRON_NAME);
         assert.equal(field(block, 'runtime'), 'node');
         assert.equal(field(block, 'plan'), 'starter');
