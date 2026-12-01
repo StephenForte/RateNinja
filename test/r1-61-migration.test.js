@@ -75,11 +75,12 @@ it('applies 019 to a populated 018 database and defaults all 50 agents to off', 
         boot(dbPath, migrations);
         db = new DatabaseSync(dbPath);
         const afterIds = applied();
-        assert.deepEqual(afterIds.slice(0, -4), beforeIds);
-        assert.equal(afterIds.at(-4).id, '019');
-        assert.equal(afterIds.at(-3).id, '020');
-        assert.equal(afterIds.at(-2).id, '021');
-        assert.equal(afterIds.at(-1).id, '022');
+        assert.deepEqual(afterIds.slice(0, -5), beforeIds);
+        assert.equal(afterIds.at(-5).id, '019');
+        assert.equal(afterIds.at(-4).id, '020');
+        assert.equal(afterIds.at(-3).id, '021');
+        assert.equal(afterIds.at(-2).id, '022');
+        assert.equal(afterIds.at(-1).id, '023');
         const after = snapshot(db);
         assert.deepEqual(after, {
             ...before,

@@ -158,7 +158,8 @@ test('requires the admin key, refuses POST options, and previews the exact chang
             window: { start: '2026-12-15', end: '2027-01-14' },
             fillRange: { start: '2026-12-13', end: '2027-01-14' },
             rates: { copied: 3, replaced: 1 },
-            sailings: { copied: 33, replaced: 1 }
+            sailings: { copied: 33, replaced: 1 },
+            benchmarks: { lanesPriced: 0, lanesKept: { none: 1, tooOld: 0 }, oldestAsOf: null }
         }]
     });
     const committed = await admin(app, 'POST', { body: '{}', headers });

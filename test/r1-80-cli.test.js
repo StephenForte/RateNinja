@@ -121,7 +121,8 @@ test('preserves menu items 1 through 14 and posts option 15 only after confirmat
         '12. Run managed agents',
         '13. Queue sample managed agents',
         '14. Create sample swarm lane CSV',
-        '15. Pull rates and sailings forward'
+        '15. Pull rates and sailings forward',
+        '16. Load rate benchmarks'
     ]);
     expectCalls();
 

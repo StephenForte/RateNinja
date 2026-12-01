@@ -177,3 +177,27 @@ Render service `rate-ninja-auto-pull-forward` runs the confirmed command at
 01:23 UTC on the 1st and 15th of each month (`23 1 1,15 * *`). Set
 `RATE_NINJA_ADMIN_API_KEY` for that service in the Render dashboard. The
 command calls the web service, which writes to its own database.
+
+### Load rate benchmarks
+
+Menu option 16, **Load rate benchmarks**, asks for a CSV path, prints how many
+rows it read, and asks before sending them. The one-shot command lists what
+is stored when `--file` is omitted. With `--file` it reads that CSV and sends
+it. `--yes` skips the question. `--json` prints the API body.
+
+```sh
+node scripts/rateninja-admin.js rate-benchmarks
+node scripts/rateninja-admin.js rate-benchmarks --file benchmarks.csv
+node scripts/rateninja-admin.js rate-benchmarks --file benchmarks.csv --yes
+```
+
+The header must be exactly:
+
+```text
+Origin Port,Destination Port,Rate 20D,Rate 40D,Rate 40HC,As Of,Source
+```
+
+An empty rate cell is stored as null. A quoted field may contain a comma.
+The numbers in any example file are invented. `Source` is a free-text label.
+A bad file or a refused request exits non-zero. Options 1 through 15 are
+unchanged. See the [API contract](../API-README.md#rate-benchmarks-d-080).
