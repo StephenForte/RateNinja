@@ -43,11 +43,12 @@ it('R1-33 migration 013 preserves populated 012 data and does no work on the nex
 
         boot(dbPath, root, migrations);
         db = new DatabaseSync(dbPath);
-        assert.deepEqual(ids(), [...beforeIds, '013', '014', '015', '016', '017', '018', '019', '020', '021']);
+        assert.deepEqual(ids(), [...beforeIds, '013', '014', '015', '016', '017', '018', '019', '020', '021', '022']);
         const {
             managed_agents: agentsHash, booking_receipts: receiptsHash, managed_agent_runs: runsHash,
             company_swarm_settings: settingsHash, swarms: swarmsHash, swarm_lanes: lanesHash,
-            swarm_runs: swarmRunsHash, swarm_run_agents: swarmRunAgentsHash, ...after
+            swarm_runs: swarmRunsHash, swarm_run_agents: swarmRunAgentsHash,
+            swarm_run_events: swarmRunEventsHash, ...after
         } = tableHashes(db);
         assert.ok(agentsHash);
         assert.ok(receiptsHash);
@@ -70,11 +71,12 @@ it('R1-33 migration 013 preserves populated 012 data and does no work on the nex
 
         boot(dbPath, root, migrations);
         db = new DatabaseSync(dbPath);
-        assert.deepEqual(ids(), [...beforeIds, '013', '014', '015', '016', '017', '018', '019', '020', '021']);
+        assert.deepEqual(ids(), [...beforeIds, '013', '014', '015', '016', '017', '018', '019', '020', '021', '022']);
         assert.deepEqual(tableHashes(db), {
             ...before, managed_agents: agentsHash, booking_receipts: receiptsHash, managed_agent_runs: runsHash,
             company_swarm_settings: settingsHash, swarms: swarmsHash, swarm_lanes: lanesHash,
-            swarm_runs: swarmRunsHash, swarm_run_agents: swarmRunAgentsHash
+            swarm_runs: swarmRunsHash, swarm_run_agents: swarmRunAgentsHash,
+            swarm_run_events: swarmRunEventsHash
         });
         assert.deepEqual(db.prepare("SELECT applied_at FROM schema_migrations WHERE id = '013'").get(), applied);
         assert.deepEqual(fs.readdirSync(backupDir), backups);

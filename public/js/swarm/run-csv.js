@@ -57,6 +57,11 @@ function isFinished(agent) {
     return FINISHED.has(agent?.status);
 }
 
+function laneRefused(run, position) {
+    const rows = Array.isArray(run?.refusedBookings) ? run.refusedBookings : [];
+    return rows.some(row => row && row.lanePosition === position);
+}
+
 export function runSteps(run) {
     const lanes = Array.isArray(run?.lanes) ? run.lanes : [];
     const agents = Array.isArray(run?.agents) ? run.agents : [];
@@ -64,7 +69,8 @@ export function runSteps(run) {
     const total = lanes.length;
     let searched = 0;
     let bookable = 0;
-    let bookingsFinished = 0;
+    let bookingsTried = 0;
+    let refusedLanes = 0;
     for (const lane of lanes) {
         const firstSearchFinished = agents.some(agent => agent.role === 'search'
             && agent.lanePosition === lane.position
@@ -75,7 +81,11 @@ export function runSteps(run) {
         if (lane.allowBookingRequest === true && search?.status === 'completed' && search.rateId) {
             bookable += 1;
             const booking = latestAgent(agents, lane.position, 'booking');
-            if (isFinished(booking)) bookingsFinished += 1;
+            // A retry after an agent starts stores already_booked or
+            // booking_agent_already_started. That lane was booked, not refused.
+            const refused = !booking && laneRefused(run, lane.position);
+            if (isFinished(booking) || refused) bookingsTried += 1;
+            if (refused) refusedLanes += 1;
         }
     }
     const secondSearches = agents.filter(agent => agent.role === 'search' && Number(agent.attempt) === 2);
@@ -118,11 +128,12 @@ export function runSteps(run) {
     }
     if (bookingStep) {
         let state = 'active';
-        if (status === 'completed' || (bookable >= 1 && bookingsFinished === bookable && !bookingLive)) state = 'done';
+        if (status === 'completed' || (bookable >= 1 && bookingsTried === bookable && !bookingLive)) state = 'done';
         else if (!searchDone && !bookingAgent) state = 'waiting';
+        const counted = `${bookingsTried} of ${bookable}`;
         const detail = bookable === 0 && searchDone
             ? 'no lane has a rate to book'
-            : `${bookingsFinished} of ${bookable}`;
+            : refusedLanes > 0 ? `${counted}, ${refusedLanes} refused` : counted;
         steps.push({ label: 'Request bookings', detail, state: settle(state) });
     }
     steps.push({
@@ -146,8 +157,8 @@ export function runSteps(run) {
     const bar = !searchDone || !bookingStep || bookable === 0
         ? { label: `Searched ${searched} of ${total} lanes`, value: Math.min(searched, total), max: total }
         : {
-            label: `Bookings tried ${bookingsFinished} of ${bookable} lanes`,
-            value: Math.min(bookingsFinished, bookable),
+            label: `Bookings tried ${bookingsTried} of ${bookable} lanes`,
+            value: Math.min(bookingsTried, bookable),
             max: bookable
         };
     const progress = laneProgress(run);

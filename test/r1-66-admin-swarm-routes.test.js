@@ -123,7 +123,11 @@ test('admin run DTOs add only customer identity and retain the recorded agent pr
     const list = await get('owner-a', '?companyId=c1');
     const detail = await get('owner-a', '/run-c1');
     assert.deepEqual(Object.keys(list.json.runs[0]).sort(), runKeys.sort());
-    const { agents, lanes, ...detailFacts } = detail.json.run;
+    const { agents, lanes, notes, refusedBookings, ...detailFacts } = detail.json.run;
+    assert.deepEqual(notes, []);
+    assert.deepEqual(refusedBookings, []);
+    assert.equal(Object.hasOwn(list.json.runs[0], 'notes'), false);
+    assert.equal(Object.hasOwn(list.json.runs[0], 'refusedBookings'), false);
     assert.equal(list.json.runs[0].laneCount, 0);
     assert.deepEqual(lanes, []);
     assert.deepEqual(detailFacts, list.json.runs[0]);
