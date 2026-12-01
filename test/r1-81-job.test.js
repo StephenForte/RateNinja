@@ -1,5 +1,7 @@
 'use strict';
 
+const { dates } = require('./helpers/r1-82');
+
 process.env.RATE_NINJA_ADMIN_API_KEY = 'r1-81-synthetic-admin-key-000000000000';
 process.env.RATE_NINJA_API_KEY = 'r1-81-synthetic-public-key-00000000000000';
 process.env.SESSION_SECRET = 'r181-test-session-secret-value-which-is-long';
@@ -244,5 +246,8 @@ test('an empty benchmark table adds only the benchmark counts to the R1-80 resul
         fillRange: null
     });
     assert.deepEqual(rates, { copied: 1, replaced: 0, operationId: rates.operationId });
-    assert.deepEqual(sailings, { copied: 0, replaced: 0, reason: 'no_sailings' });
+    assert.deepEqual(sailings, {
+        copied: 0, replaced: 0, reason: 'no_sailings', gapDaysFilled: 0,
+        emptyDays: dates('2026-12-01', '2027-01-14')
+    });
 });
