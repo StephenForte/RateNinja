@@ -214,6 +214,16 @@ test('a second month with the same benchmark stays within one dollar and undo re
     assert.equal(copies('2026-12-15').length, 2);
 });
 
+test('mixed-case port names share one mean, so each spelling keeps its ratio to the benchmark', () => {
+    rate(db, owner, 'lower', { origin: 'port example', destination: 'port sample', rate20d: 100, rate40d: 100, rate40hc: 100 });
+    rate(db, owner, 'upper', { origin: 'Port Example', destination: 'Port Sample', rate20d: 300, rate40d: 300, rate40hc: 300 });
+    benchmark(db, { origin: 'PORT EXAMPLE', destination: 'PORT SAMPLE', rate20d: 400, rate40d: 400, rate40hc: 400, asOf: '2026-12-01' });
+    run();
+    const priced = Object.fromEntries(copies('2026-12-15').map(row => [row.contract_number, row.rate_20d]));
+    assert.deepEqual(priced, { lower: 200, upper: 600 });
+    assert.equal(priced.lower / priced.upper, 100 / 300);
+});
+
 test('an empty benchmark table adds only the benchmark counts to the R1-80 result', () => {
     rate(db, owner, 'line', { rate20d: 0, rate40d: null, rate40hc: 321.25 });
     const [planned] = run(DATE, false).owners;
