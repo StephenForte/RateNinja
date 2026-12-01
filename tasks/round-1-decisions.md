@@ -1821,7 +1821,8 @@ any scope the client was not allowed.
   of that owner departing in the fill range are soft-deleted first.
 - **Record:** one transaction per owner; two data operations of type `pull-forward` (rates,
   sailings) with actor `system:auto-pull-forward`, so the history lists them and Undo works. An
-  audit event carries the counts.
+  audit event carries the counts. (Clarified 2026-12-01 during R1-80: a dataset with no
+  copied or replaced rows gets no operation, because Undo refuses an empty one.)
 - **Price estimate:** not in R1-80. The index site was not read (the browser was not connected
   on 2026-12-01), and a cron job has no browser sign-in. R1-80 leaves one function that sets
   the copied prices; a later task fills it once the source is decided.
