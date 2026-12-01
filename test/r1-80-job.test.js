@@ -1,5 +1,7 @@
 'use strict';
 
+const { dates } = require('./helpers/r1-82');
+
 const assert = require('node:assert/strict');
 const { after, before, beforeEach, test } = require('node:test');
 const { startApp } = require('./helpers/app');
@@ -158,7 +160,7 @@ test('requires the admin key, refuses POST options, and previews the exact chang
             window: { start: '2026-12-15', end: '2027-01-14' },
             fillRange: { start: '2026-12-13', end: '2027-01-14' },
             rates: { copied: 3, replaced: 1 },
-            sailings: { copied: 33, replaced: 1 },
+            sailings: { copied: 33, replaced: 1, gapDaysFilled: 0, emptyDays: dates('2026-12-01', '2026-12-05') },
             benchmarks: { lanesPriced: 0, lanesKept: { none: 1, tooOld: 0 }, oldestAsOf: null }
         }]
     });
@@ -327,7 +329,10 @@ test('rolls back one owner after its rate writes and commits another owner with 
         assert.equal(success.anchorDate, '2026-12-10');
         assert.equal(success.status, 'completed');
         assert.equal(success.fillRange, null);
-        assert.deepEqual(success.sailings, { copied: 0, replaced: 0, reason: 'no_sailings' });
+        assert.deepEqual(success.sailings, {
+            copied: 0, replaced: 0, reason: 'no_sailings', gapDaysFilled: 0,
+            emptyDays: dates('2026-12-01', '2027-01-10')
+        });
         assert.deepEqual(live('rates', failingOwner), beforeRates);
         assert.deepEqual(live('sailings', failingOwner), beforeSailings);
         const operations = db.prepare('SELECT owner_company_id, dataset, actor_user_id FROM data_operations ORDER BY dataset').all();
@@ -350,7 +355,10 @@ test('records and undoes just the rates operation when there are no source saili
     const [result] = (await admin(app, 'POST')).body.owners;
     assert.equal(result.status, 'completed');
     assert.equal(result.fillRange, null);
-    assert.deepEqual(result.sailings, { copied: 0, replaced: 0, reason: 'no_sailings' });
+    assert.deepEqual(result.sailings, {
+        copied: 0, replaced: 0, reason: 'no_sailings', gapDaysFilled: 0,
+        emptyDays: dates('2026-12-01', '2027-01-14').filter(day => day !== '2026-12-21')
+    });
     const operations = db.prepare('SELECT id, dataset FROM data_operations').all().map(row => ({ ...row }));
     assert.deepEqual(operations, [{ id: result.rates.operationId, dataset: 'rates' }]);
     const undo = await app.request(`/api/admin/data/operations/${result.rates.operationId}/undo`, {
