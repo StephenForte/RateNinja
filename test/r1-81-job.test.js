@@ -1,7 +1,9 @@
 'use strict';
 
 process.env.RATE_NINJA_ADMIN_API_KEY = 'r1-81-synthetic-admin-key-000000000000';
-process.env.RATE_NINJA_API_KEY = 'r1-81-synthetic-public-key-00000000000';
+process.env.RATE_NINJA_API_KEY = 'r1-81-synthetic-public-key-00000000000000';
+process.env.SESSION_SECRET = 'r181-test-session-secret-value-which-is-long';
+process.env.OAUTH_SIGNING_SECRET = 'r181-test-oauth-signing-secret-value-long';
 
 const assert = require('node:assert/strict');
 const { after, before, beforeEach, test } = require('node:test');

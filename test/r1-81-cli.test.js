@@ -1,6 +1,8 @@
 'use strict';
 
 process.env.RATE_NINJA_ADMIN_API_KEY = 'r1-81-synthetic-admin-key-000000000000';
+process.env.SESSION_SECRET = 'r181-test-session-secret-value-which-is-long';
+process.env.OAUTH_SIGNING_SECRET = 'r181-test-oauth-signing-secret-value-long';
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
