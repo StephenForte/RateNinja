@@ -77,3 +77,15 @@ services:
         sync: false
       - key: CLOUDBBS_TOKEN
         sync: false
+  - type: cron
+    name: rate-ninja-auto-pull-forward
+    runtime: node
+    plan: starter
+    schedule: "23 1 1,15 * *"
+    buildCommand: npm install
+    startCommand: node scripts/rateninja-admin.js auto-pull-forward --yes
+    envVars:
+      - key: NODE_VERSION
+        value: "26.12.1"
+      - key: RATE_NINJA_ADMIN_API_KEY
+        sync: false

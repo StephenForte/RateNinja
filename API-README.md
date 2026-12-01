@@ -232,3 +232,31 @@ Customer rate and booking responses never receive base prices, margins or owner 
 ## Swarm run notes
 
 `GET /api/swarm-runs/{id}` and `GET /api/admin/swarm-runs/{id}` include `notes` and `refusedBookings` on the run, oldest first. A note is `{ at, note }`. A refused booking is `{ at, lanePosition, rateId, reason }`. A run with none of either has empty arrays. `GET /api/swarm-runs` and `GET /api/admin/swarm-runs?companyId=` do not include those fields. Access is unchanged: another company gets the same 404 as a missing run.
+
+## Automatic pull-forward (D-079)
+
+`GET /api/admin/v1/data/auto-pull-forward` previews the job for every contract owner.
+`POST /api/admin/v1/data/auto-pull-forward` runs it. Both require `X-Admin-API-Key`
+and use the shared admin API rate limit. POST accepts an empty body or `{}` with
+no query parameters.
+
+Both return HTTP 200 with `{ today, owners }`. Each owner entry has `ownerId`
+and `status` (`planned`, `completed`, `skipped`, or `failed`). A plan or
+completed run includes `anchorDate`, `window`, `fillRange`, and `rates` and
+`sailings` objects with `copied` and `replaced` counts. Ranges use inclusive
+UTC `start` and `end` dates. A successful POST includes an `operationId`
+for each dataset that changed rows. If there are no source sailings, `fillRange`
+is null and the sailings object reports `reason: "no_sailings"`.
+
+The rate window begins the day after the anchor or today, whichever is later.
+The end is the day before the same day in the next month. If that month lacks
+that day, use its last day as the anniversary and subtract one day. For
+example, a 31 January 2027 start ends on 27 February 2027. The sailings fill
+can begin before the rate window to cover days following the last departure,
+starting no earlier than today.
+
+An owner can be skipped for `no_rates`, `recent_run` (automatic operation
+less than 24 hours ago), or `beyond_limit` (the window ends more than 90 UTC
+days ahead). An owner with `status: "failed"` rolled back its changes. Other
+owners can still complete. GET does not write any data or audit events.
+`Admin → Data` history lists each recorded operation under **Automatic pull-forward**.

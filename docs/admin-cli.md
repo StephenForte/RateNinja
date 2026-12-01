@@ -156,3 +156,24 @@ Option 9 / `post-cloudbbs` fetches the six D-030 reference reads (no company fil
 ### Daily post on Render
 
 Render cron service `rate-ninja-cloudbbs-post` runs `node scripts/rateninja-admin.js post-cloudbbs --yes` every day at 00:17 UTC (`17 0 * * *`). The service needs `RATE_NINJA_ADMIN_API_KEY` and `CLOUDBBS_TOKEN`, both set in the dashboard (`sync: false`; the Blueprint stores no values). Use Trigger run for an on-demand post. Each successful post rotates the booking code, including a manual option 9 or a Trigger run. Option 12 reads that code once per run, so do not let an option 12 run span 00:17 UTC.
+
+### Automatic pull-forward
+
+Menu option 15, **Pull rates and sailings forward**, shows the plan for every
+contract owner and asks for confirmation. The one-shot command prints the
+same plan by default. Use `--yes` to apply the job, and add `--json` for the
+API response as JSON.
+
+```sh
+node scripts/rateninja-admin.js auto-pull-forward
+node scripts/rateninja-admin.js auto-pull-forward --yes
+```
+
+Successful and skipped runs exit 0. A request failure or an owner failure
+exits non-zero. See the [API contract](../API-README.md#automatic-pull-forward-d-079)
+for the response fields and skip reasons.
+
+Render service `rate-ninja-auto-pull-forward` runs the confirmed command at
+01:23 UTC on the 1st and 15th of each month (`23 1 1,15 * *`). Set
+`RATE_NINJA_ADMIN_API_KEY` for that service in the Render dashboard. The
+command calls the web service, which writes to its own database.

@@ -28,6 +28,7 @@ const routeNames = [
     'partner',
     'ports',
     'admin-managed-agents',
+    'admin-data',
     'admin-reference'
 ];
 
@@ -252,6 +253,11 @@ describe('r1-01 routes and exact documents', { concurrency: 1 }, () => {
                     ['GET', '/api/admin/v1/managed-agents/samples', 'public'],
                     ['POST', '/api/admin/v1/managed-agents/samples', 'public'],
                     ['GET', '/api/admin/v1/swarm/lane-samples', 'public']
+                ]);
+            } else if (name === 'admin-data') {
+                assert.deepEqual(mod.routes.map(route => [route.method, route.path, route.access]), [
+                    ['GET', '/api/admin/v1/data/auto-pull-forward', 'public'],
+                    ['POST', '/api/admin/v1/data/auto-pull-forward', 'public']
                 ]);
             } else if (name === 'admin-reference') {
                 assert.equal(mod.routes.length, 7);
