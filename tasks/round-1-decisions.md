@@ -1898,10 +1898,10 @@ any scope the client was not allowed.
 
 - **Operator answers (2026-12-02) to the questions left open in D-078 to D-081:**
   - D-079: 90 days is the most the data may reach ahead. Confirmed.
-  - D-080: no cap on a price jump from a benchmark. The 45-day age limit was not answered and
-    stands as decided.
+  - D-080: no cap on a price jump from a benchmark. The 45-day age limit stands; the operator
+    said the same day that his answer covered it.
   - D-081: a weekday with no sailings in the data is filled. Confirmed. The 56-day look-back
-    was not answered and stands as decided.
+    stands; the operator said the same day that his answer covered it.
   - D-078: the run CSV should show refused bookings. This decision.
 - **Read from the code (planner, `6f94558`):** `laneResultsCsv` in
   `public/js/swarm/run-csv.js` writes 13 columns; the Booking column comes from
