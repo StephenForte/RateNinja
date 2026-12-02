@@ -1744,3 +1744,174 @@ any scope the client was not allowed.
   before and prints the path. (Planner assumption.)
 - **Unchanged:** `--out` wins and is used as given; `--json` reports the path; the server,
   the file contents, options 1 to 13. No migration.
+
+### D-078 — Swarm runs keep the master agent's notes and the bookings refused before a booking agent starts (2026-12-01; R1-79)
+
+- **Request (operator, 2026-12-01):** show the master agent's notes on the run page, and
+  record the bookings the caps refuse. Both were set aside in D-076.
+- **Read from the code (planner, `730a357`):** `write_state` posts the redacted note to the
+  CloudBBS run thread and keeps it in memory for `read_state`; nothing is stored with the run.
+  `spawn_booking` calls `bookingTerms` first; a refusal there (`spend_cap`, `slots_cap`,
+  `price_out_of_range`, `rate_not_reported`, `rate_not_bookable`, `booking_not_allowed`,
+  `already_booked`, `cannot_request_booking`, `not_running`) or `booking_agent_already_started`
+  returns to the master before a `swarm_run_agents` row exists, so the run page cannot show it
+  and the booking bar can end short of full.
+- **Storage (migration 022):** new table `swarm_run_events`: `id`, `run_id` (references
+  `swarm_runs`, deleted with the run), `kind` (`master_note` or `booking_refused`),
+  `lane_position`, `rate_id`, `reason`, `note`, `created_at`; an index on `run_id, created_at`.
+- **Master notes:** each accepted `write_state` stores the same redacted text that is posted
+  to the thread, after the post succeeds. `read_state`, the prompts and the thread are unchanged.
+- **Refused bookings:** each `spawn_booking` refused before a booking agent starts stores the
+  lane position, the rate id the master gave, and the reason. One row per run, lane and reason;
+  a repeat is not stored again. A refusal with no lane (`lane_not_found`) is not stored. What
+  the master receives is unchanged, and so are the caps.
+- **API:** the run detail (customer and admin) gains `notes` (`at`, `note`) and
+  `refusedBookings` (`at`, `lanePosition`, `rateId`, `reason`), oldest first. Lists do not.
+- **Run page:** a "Master agent notes" list in time order, hidden when there are none. A lane
+  with a refusal and no booking agent shows a "Not booked" badge with the reason in plain words
+  ("total slots cap reached", "total spend cap reached", "price outside your range"; other
+  reasons in a short generic form). In D-076's steps a lane counts as tried when it has a
+  booking agent or a refusal, and the booking step says how many were refused.
+- **Unchanged:** Agent activity, the run CSV (planner choice; flagged), engine limits (D-064),
+  runs started before migration 022 (no notes, no refusals, page as now).
+
+### D-079 — Automatic pull-forward: a job that builds the next month of rates and sailings (2026-12-01; R1-80)
+
+- **Request (operator, 2026-12-01):** an automated pull-forward Render cron job every 2 weeks:
+  look up the "average oldest rate expiration date", build 30 days of rates and sailings for
+  every trade lane, delete any existing rates and sailings in that period ("if run today, you
+  would create rates and sailings from 15 Dec to 14 Jan"), and estimate a rate per lane from a
+  freight index site.
+- **Measured (planner, production, read-only, 2026-12-01):** one contract owner (Kings);
+  182 lanes (14 origins, 13 destinations), 1,554 current rates, every one effective 2026-11-20
+  and expiring 2026-12-14. Upcoming sailings: 14 departure ports, 6,216 sailings departing
+  2026-12-03 to 2026-12-12; none listed for 13 or 14 December.
+- **Read from the code (planner, `730a357`):** `lib/pull-forward.js` copies a source date
+  range to a target range for one owner, soft-deletes matching target rows when asked, and
+  records a data operation that Admin, Data can undo. Its copies do not carry
+  `max_slots_allowed` (the insert trigger draws a new value). A Render cron service cannot
+  reach the web service's disk, so the job must call the web service (as the CloudBBS cron does).
+- **Where it runs:** `POST /api/admin/v1/data/auto-pull-forward` (admin key) does the work in
+  the web service; `GET` on the same path returns the plan and writes nothing. CLI menu 15 and
+  one-shot `auto-pull-forward [--yes] [--json]`. A second Render cron service,
+  `rate-ninja-auto-pull-forward`, runs the one-shot at 01:23 UTC on the 1st and 15th of each
+  month (cron cannot say "every 14 days"; planner choice).
+- **Anchor date, per contract owner:** for each lane (origin, destination) take the latest
+  expiration date among its live rates; the anchor is the most common of those dates, the later
+  one on a tie. (Planner reading of "average oldest".)
+- **Window:** starts the day after the anchor, or today (UTC) if that day has passed; ends one
+  calendar month later, less a day (15 Dec to 14 Jan).
+- **When it does nothing (changed 2026-12-01, same day, by the operator):** every run builds
+  the month after the anchor, so the run on 15 December builds 15 January to 14 February. The
+  first version skipped a run when rates already reached more than 21 days ahead; the operator
+  wants the second run to build too. Two brakes remain. A window that would end more than 90
+  days after today is not built (reason `beyond_limit`, not an error): the data reaches about
+  three months ahead after four runs and then grows about one month per month. An owner with
+  an automatic pull-forward recorded in the last 24 hours is skipped (reason `recent_run`), so
+  a job fired twice does not build two months (planner addition). There is no `--force`.
+- **Rates:** for each lane, every live rate that expires on the lane's latest expiration date
+  is copied once: same fields including `max_slots_allowed`, effective on the window start,
+  expiring on the window end, prices unchanged in R1-80. Live rates of that owner whose
+  effective date is inside the window are soft-deleted first.
+- **Sailings:** the source week is the 7 days ending on the owner's latest live departure
+  before the window. Each day to fill gets the sailings of the source day with the same
+  weekday, moved by whole weeks, arrival moved with it, time of day kept. Fill starts the day
+  after that latest departure when it is before the window start (this covers 13 and 14
+  December; planner addition), never before today, and ends on the window end. Live sailings
+  of that owner departing in the fill range are soft-deleted first.
+- **Record:** one transaction per owner; two data operations of type `pull-forward` (rates,
+  sailings) with actor `system:auto-pull-forward`, so the history lists them and Undo works. An
+  audit event carries the counts. (Clarified 2026-12-01 during R1-80: a dataset with no
+  copied or replaced rows gets no operation, because Undo refuses an empty one.)
+- **Price estimate:** not in R1-80. The index site was not read (the browser was not connected
+  on 2026-12-01), and a cron job has no browser sign-in. R1-80 leaves one function that sets
+  the copied prices; a later task fills it once the source is decided.
+- **Cost:** one more Render cron service on the starter plan, billed for run time; two short
+  runs a month.
+
+### D-080 — Automatic pull-forward prices come from a stored benchmark table (2026-12-01; R1-81)
+
+- **Request (operator, 2026-12-01):** estimate a rate for each lane from
+  starboardfreightindex.com or similar. Offered a stored table, an API from the index, or no
+  index, the operator chose the stored table.
+- **Read from the site (planner, operator's signed-in Chrome, 2026-12-01):** 3,446 lanes; one
+  page per lane with the 20ft, 40ft and 40HC median, low, high and 30-day change, freight
+  charges included, port to port. The figures come from sign-in-gated requests; no public API
+  was seen, and an anonymous visitor gets one lookup. A Render cron cannot read it.
+- **Storage (migration 023):** table `rate_benchmarks`: `id`, `origin_port`,
+  `destination_port`, `rate_20d`, `rate_40d`, `rate_40hc`, `as_of` (date), `source`,
+  `loaded_at`; one row per lane (origin and destination compared without case). Port names are
+  ours, as they appear on rates; whoever builds the file maps the index's names to them.
+- **Loading:** `PUT /api/admin/v1/data/rate-benchmarks` (admin key) takes rows and replaces
+  the row of each lane it names; lanes it does not name are kept. `GET` lists them. CLI option
+  16 and one-shot `rate-benchmarks [--file PATH] [--yes] [--json]` reads a CSV with the header
+  `Origin Port,Destination Port,Rate 20D,Rate 40D,Rate 40HC,As Of,Source` and sends it;
+  without `--file` it lists what is stored. An audit event records the count.
+- **Pricing in the job (replaces D-079's "prices unchanged"):** for a lane with a benchmark
+  whose `as_of` is at most 45 days before the run, each container size is priced separately:
+  the mean of that size over the lane's copied rates becomes the benchmark, and each rate
+  keeps its ratio to that mean (new price = benchmark x old price / old mean, rounded to a
+  whole dollar). A size with no benchmark value, no priced rates or a zero mean keeps its
+  prices. A lane with no benchmark, or an older one, keeps its prices.
+- **Reporting:** the plan and the result say, per owner, how many lanes were priced from a
+  benchmark, how many kept their prices and why, and the oldest `as_of` used.
+- **Not automatic:** prices are as fresh as the last file loaded. The planner collects the
+  file in the operator's browser when asked. First file collected 2026-12-01: 133 of 182 lanes on
+  the index; the operator had the 13 "USEC" lanes with a New York figure given New York's
+  values (146 rows). Yangon (13 lanes) and 23 thin lanes have none and keep their prices.
+- **Never in the repository:** benchmark figures are third-party data. They live in the
+  database only; fixtures use invented numbers (D-023). The operator checks that the index's
+  terms allow storing its figures.
+- **Effect to expect:** the first priced run moves every benchmarked lane to the index level
+  at once. Saved swarms and managed agents with a price range set against today's prices may
+  stop matching.
+
+### D-081 — Automatic pull-forward: sailings for every weekday, and gaps filled (2026-12-01; R1-82)
+
+- **Finding (planner, production, read-only, 2026-12-01, after the first build):** upcoming
+  sailings went from 6,216 to 27,972 (+21,756, as planned), but the last departure is
+  2027-01-13, not 2027-01-14, a Thursday; and 21,756 = 3.5 x 6,216, which fits 777 sailings on
+  8 of the 10 days from 3 to 12 December with none on Thursday 10 December. Inferred from
+  totals; no read shows sailings per day. If right, the week D-079 copies has no Thursday, so
+  no Thursday in a built window has sailings and each later build repeats it. The operator
+  asked for a fix.
+- **Planner error recorded:** D-079 assumed the latest seven days hold sailings on every
+  weekday. Production data does not.
+- **Source day, per weekday (replaces D-079's "source week"):** a day to fill copies the
+  owner's live sailings of the most recent earlier date with the same weekday that has any,
+  looking back at most 56 days. Days are filled in date order, so a day filled in this run can
+  be the source for a later one. No such date: the day stays empty and is reported.
+- **Gaps before the window:** every day from today (UTC) to the latest existing departure that
+  has no live sailings for the owner is filled the same way. Days that have sailings are left
+  exactly as they are; nothing there is replaced.
+- **After the latest departure, to the window end:** as D-079 (existing sailings there are
+  soft-deleted first, then every day is filled), with the new source rule.
+- **Reporting:** the plan and the result give, for sailings, how many gap days were filled and
+  the dates from today to the window end that still have none.
+- **Unchanged:** rates, prices (D-080), the window, both brakes, one sailings operation per
+  owner per run with Undo, the cron. No migration.
+- **Healing what is built:** the next build after this ships fills the empty days from that
+  day forward (17, 24, 31 December, 7 and 14 January if the inference holds). The scheduled
+  run on 15 December does it; a manual run sooner also reaches 10 December.
+
+### D-082 — Run CSV shows refused bookings; operator answers on the open questions (2026-12-02; R1-83)
+
+- **Operator answers (2026-12-02) to the questions left open in D-078 to D-081:**
+  - D-079: 90 days is the most the data may reach ahead. Confirmed.
+  - D-080: no cap on a price jump from a benchmark. The 45-day age limit stands; the operator
+    said the same day that his answer covered it.
+  - D-081: a weekday with no sailings in the data is filled. Confirmed. The 56-day look-back
+    stands; the operator said the same day that his answer covered it.
+  - D-078: the run CSV should show refused bookings. This decision.
+- **Read from the code (planner, `6f94558`):** `laneResultsCsv` in
+  `public/js/swarm/run-csv.js` writes 13 columns; the Booking column comes from
+  `bookingLabel(lane, agent)`, which says "Not attempted" for a lane with no booking agent,
+  including one refused before an agent started. The page shows such a lane as "Not booked"
+  with the reason from `refusalWords` in `run-view.js`.
+- **Booking column:** for a lane that allows booking, has no booking agent, and has a stored
+  refusal, the cell reads `Not booked: <reason>` with the page's words for the latest refusal
+  ("total slots cap reached", "total spend cap reached", "price outside your range", otherwise
+  "booking was refused"). Every other lane's cell is as now.
+- **One wording:** the reason words live in one exported function used by the page and the CSV.
+- **Unchanged:** the 13 columns and their order, the other columns, the file name, runs with
+  no refusals (byte-for-byte the same file), the page, the engine. No migration.
