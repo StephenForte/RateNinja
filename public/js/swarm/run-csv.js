@@ -50,6 +50,13 @@ export function bookingLabel(lane, agent) {
     return { text: '', link: false };
 }
 
+export function refusalWords(reason) {
+    if (reason === 'slots_cap') return 'total slots cap reached';
+    if (reason === 'spend_cap') return 'total spend cap reached';
+    if (reason === 'price_out_of_range') return 'price outside your range';
+    return 'booking was refused';
+}
+
 const FINISHED = new Set(['completed', 'failed', 'cancelled']);
 const STATE_WORDS = { waiting: 'waiting', active: 'in progress', done: 'done', stopped: 'stopped' };
 
@@ -218,6 +225,23 @@ function csvCell(value) {
     return csvField(guardField(value));
 }
 
+function latestRefusal(run, position) {
+    const rows = Array.isArray(run?.refusedBookings) ? run.refusedBookings : [];
+    let chosen = null;
+    for (const row of rows) {
+        if (row && row.lanePosition === position) chosen = row;
+    }
+    return chosen;
+}
+
+function csvBookingText(lane, booking, run) {
+    const text = bookingLabel(lane, booking).text;
+    if (text !== 'Not attempted') return text;
+    const refusal = latestRefusal(run, lane.position);
+    if (!refusal) return text;
+    return `Not booked: ${refusalWords(refusal.reason)}`;
+}
+
 function laneRow(lane, run, agents) {
     const search = latestAgent(agents, lane.position, 'search');
     const booking = latestAgent(agents, lane.position, 'booking');
@@ -232,7 +256,7 @@ function laneRow(lane, run, agents) {
         lane.priority || '',
         searchLabel(search, run.status),
         plainPrice(search),
-        bookingLabel(lane, booking).text,
+        csvBookingText(lane, booking, run),
         slots,
         bookingRequestId,
         resultText(search, booking)

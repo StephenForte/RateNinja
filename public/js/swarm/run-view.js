@@ -1,6 +1,6 @@
 import { heading, paragraph, textCell } from '../dom.js';
 import { formatDollars } from '../money.js';
-import { bookingLabel, laneResultsCsv, laneResultsFilename, latestAgent, resultText, runSteps, searchLabel } from './run-csv.js';
+import { bookingLabel, laneResultsCsv, laneResultsFilename, latestAgent, refusalWords, resultText, runSteps, searchLabel } from './run-csv.js';
 import { formatDuration, formatWhen } from './time.js';
 
 const BOOKING_REQUESTS = '/profile/booking-requests';
@@ -219,13 +219,6 @@ function laneStatusCell(label, className, requested = false) {
         cell.append(textCell(label, 'span', color ? `agent-status agent-status-${color}` : 'agent-status'));
     }
     return cell;
-}
-
-function refusalWords(reason) {
-    if (reason === 'slots_cap') return 'total slots cap reached';
-    if (reason === 'spend_cap') return 'total spend cap reached';
-    if (reason === 'price_out_of_range') return 'price outside your range';
-    return 'booking was refused';
 }
 
 function latestRefusal(run, position) {
