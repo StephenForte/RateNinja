@@ -18,5 +18,8 @@
     "csv-parse": "7.0.3",
     "read-excel-file": "9.3.12",
     "viem": "2.58.0"
+  },
+  "overrides": {
+    "ws": "^8.23.0"
   }
 }
