@@ -1,0 +1,32 @@
+{
+    "origins": {
+        "Hai Phong": "vn-hai-phong-haiphong",
+        "Ho Chi Minh": "vn-ho-chi-minh-city-ho-chi-minh-city",
+        "Jakarta": "id-jakarta-jakarta",
+        "Laem Chabang": "th-laem-chabang",
+        "Pasir Gudang": "my-johor-pasir-gudang",
+        "Penang": "my-penang-penang",
+        "Phnom Penh": "kh-phnom-penh-phnom-penh",
+        "Port Klang": "my-selangor-port-klang",
+        "Semarang": "id-central-java-semarang",
+        "Sihanoukville": "kh-sihanoukville-sihanoukville",
+        "Singapore": "sg-singapore",
+        "Surabaya": "id-east-java-surabaya",
+        "Tanjung Pelepas": "my-johor-darul-ta-zim-gelang-patah"
+    },
+    "destinations": {
+        "Boston": { "slug": "us-ma-boston" },
+        "Charleston": { "slug": "us-sc-charleston" },
+        "Houston": { "slug": "us-tx-houston" },
+        "LALB": { "slug": "us-ca-long-beach" },
+        "Miami": { "slug": "us-fl-miami" },
+        "New York": { "slug": "us-ny-new-york" },
+        "Norfolk": { "slug": "us-va-norfolk" },
+        "Oakland": { "slug": "us-ca-oakland" },
+        "Savannah": { "slug": "us-ga-savannah" },
+        "Seattle": { "slug": "us-wa-seattle" },
+        "Tacoma": { "slug": "us-wa-tacoma" },
+        "Vancouver": { "slug": "ca-bc-vancouver" },
+        "USEC": { "slug": "us-ny-new-york", "note": "New York figure" }
+    }
+}

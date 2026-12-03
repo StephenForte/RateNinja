@@ -17,6 +17,7 @@ const { cloudBbsSettings, postCloudBbs } = require('../lib/cloudbbs-post');
 const { runClientAgent } = require('../lib/client-agent');
 const { previewManagedAgentPrompts } = require('../lib/managed-agent-prompts');
 const { runManagedAgents } = require('../lib/managed-agent-runner');
+const { BENCHMARK_HEADER, benchmarkCsv, benchmarkSourceUrl, downloadBenchmarks } = require('../lib/benchmark-download');
 
 const DEFAULT_BASE_URL = 'https://rate-ninja.onrender.com';
 const QUIT_MENU_INDEX = 8;
@@ -28,7 +29,9 @@ const SAMPLE_AGENTS_MENU_INDEX = 13;
 const LANE_CSV_MENU_INDEX = 14;
 const AUTO_PULL_FORWARD_MENU_INDEX = 15;
 const RATE_BENCHMARKS_MENU_INDEX = 16;
-const BENCHMARK_HEADER = ['Origin Port', 'Destination Port', 'Rate 20D', 'Rate 40D', 'Rate 40HC', 'As Of', 'Source'];
+const BENCHMARK_DOWNLOAD_MENU_INDEX = 17;
+const BENCHMARK_VIEW_MENU_INDEX = 18;
+const BENCHMARK_FILENAME = /^rate-benchmarks-.*\.csv$/;
 const BENCHMARK_RATE_FIELDS = ['rate20d', 'rate40d', 'rate40hc'];
 const SAMPLE_PRESETS = ['alan', 'bob', 'testbuyer'];
 
@@ -89,7 +92,7 @@ const FILTER_TO_QUERY = {
 function usage() {
     const names = COMMANDS.map(command => command.name).join('|');
     stderr.write(
-        `Usage: node scripts/rateninja-admin.js [list|${names}|post-cloudbbs|client-agent|managed-agent-prompts|managed-agents-run|managed-agents-samples|swarm-lane-csv|auto-pull-forward|rate-benchmarks] [--company ID] [--carrier X] [--origin-port X] [--destination-port X] [--page N] [--page-size N] [--json] [--yes] [--user ID] [--seed SEED] [--out PATH] [--file PATH]\n`
+        `Usage: node scripts/rateninja-admin.js [list|${names}|post-cloudbbs|client-agent|managed-agent-prompts|managed-agents-run|managed-agents-samples|swarm-lane-csv|auto-pull-forward|rate-benchmarks|rate-benchmarks-download|rate-benchmarks-view] [--company ID] [--carrier X] [--origin-port X] [--destination-port X] [--page N] [--page-size N] [--json] [--yes] [--user ID] [--seed SEED] [--out PATH] [--file PATH] [--latest]\n`
     );
 }
 
@@ -122,16 +125,40 @@ function printMenu() {
     stdout.write(`${LANE_CSV_MENU_INDEX}. Create sample swarm lane CSV\n`);
     stdout.write(`${AUTO_PULL_FORWARD_MENU_INDEX}. Pull rates and sailings forward\n`);
     stdout.write(`${RATE_BENCHMARKS_MENU_INDEX}. Load rate benchmarks\n`);
+    stdout.write(`${BENCHMARK_DOWNLOAD_MENU_INDEX}. Download rate benchmarks\n`);
+    stdout.write(`${BENCHMARK_VIEW_MENU_INDEX}. View latest benchmark file\n`);
 }
 
 function findCommand(name) {
     return COMMANDS.find(command => command.name === name) || null;
 }
 
+function parseBenchmarkFileAction(argv, pathFlag, allowJson) {
+    let filePath = null;
+    let json = false;
+    for (let index = 1; index < argv.length; index += 1) {
+        const arg = argv[index];
+        if (allowJson && arg === '--json') {
+            json = true;
+            continue;
+        }
+        if (arg === pathFlag && argv[index + 1] && !argv[index + 1].startsWith('--')) {
+            filePath = argv[index + 1];
+            index += 1;
+            continue;
+        }
+        usage();
+        process.exit(2);
+    }
+    return { mode: argv[0], filePath, json };
+}
+
 function parseArgs(argv) {
     if (argv.length === 0) return { mode: 'menu' };
     const commandName = argv[0];
     if (commandName === 'list') return { mode: 'list' };
+    if (commandName === 'rate-benchmarks-download') return parseBenchmarkFileAction(argv, '--out', true);
+    if (commandName === 'rate-benchmarks-view') return parseBenchmarkFileAction(argv, '--file', false);
     if (commandName === 'auto-pull-forward') {
         const flags = argv.slice(1);
         if (flags.some(flag => flag !== '--yes' && flag !== '--json')) {
@@ -144,6 +171,7 @@ function parseArgs(argv) {
         let yes = false;
         let json = false;
         let file = null;
+        let latest = false;
         for (let index = 1; index < argv.length; index += 1) {
             const arg = argv[index];
             if (arg === '--yes') {
@@ -152,6 +180,10 @@ function parseArgs(argv) {
             }
             if (arg === '--json') {
                 json = true;
+                continue;
+            }
+            if (arg === '--latest') {
+                latest = true;
                 continue;
             }
             if (arg === '--file') {
@@ -167,7 +199,11 @@ function parseArgs(argv) {
             usage();
             process.exit(2);
         }
-        return { mode: commandName, yes, json, file };
+        if (latest && file !== null) {
+            stderr.write('Use either --file or --latest.\n');
+            process.exit(2);
+        }
+        return { mode: commandName, yes, json, file, latest };
     }
     if (commandName === 'managed-agent-prompts') {
         if (argv.length === 1 || (argv.length === 2 && argv[1] === '--json')) {
@@ -742,16 +778,131 @@ function readBenchmarkCsv(filePath) {
     });
 }
 
-function printBenchmarkList(rows) {
+function printBenchmarkList(rows, showCount = true) {
     if (!Array.isArray(rows) || rows.length === 0) {
-        stdout.write('No rate benchmarks.\n');
+        if (showCount) stdout.write('No rate benchmarks.\n');
         return;
     }
     for (const row of rows) {
         const rates = BENCHMARK_RATE_FIELDS.map(field => `${field} ${row[field] ?? 'null'}`).join(', ');
         stdout.write(`${row.originPort} -> ${row.destinationPort}: ${rates}, ${row.asOf}, ${row.source}\n`);
     }
-    stdout.write(`${rows.length} rate ${rows.length === 1 ? 'benchmark' : 'benchmarks'}\n`);
+    if (showCount) stdout.write(`${rows.length} rate ${rows.length === 1 ? 'benchmark' : 'benchmarks'}\n`);
+}
+
+function newestBenchmarkCsv() {
+    const directory = path.resolve(os.homedir(), 'Downloads');
+    let entries;
+    try {
+        entries = fs.readdirSync(directory, { withFileTypes: true });
+    } catch (error) {
+        if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+        throw error;
+    }
+    let newest = null;
+    for (const entry of entries) {
+        if (!entry.isFile() || !BENCHMARK_FILENAME.test(entry.name)) continue;
+        const file = path.join(directory, entry.name);
+        const stat = fs.statSync(file, { throwIfNoEntry: false });
+        if (!stat?.isFile()) continue;
+        if (!newest || stat.mtimeMs > newest.mtime || (stat.mtimeMs === newest.mtime && file > newest.file)) {
+            newest = { file, mtime: stat.mtimeMs };
+        }
+    }
+    return newest?.file ?? null;
+}
+
+function noBenchmarkCsv() {
+    stderr.write('No rate-benchmarks-*.csv file found in Downloads. Use --file PATH to specify a file.\n');
+    return 1;
+}
+
+function runBenchmarkView(file = null) {
+    try {
+        const chosen = file ?? newestBenchmarkCsv();
+        if (!chosen) return noBenchmarkCsv();
+        const rows = readBenchmarkCsv(chosen);
+        const dates = [...new Set(rows.map(row => row.asOf))].sort();
+        stdout.write(`${chosen}\nAs Of: ${dates.join(', ') || 'none'}\n${rows.length} ${rows.length === 1 ? 'row' : 'rows'}\n`);
+        printBenchmarkList(rows, false);
+        return 0;
+    } catch (error) {
+        stderr.write(`${error.message}\n`);
+        return 1;
+    }
+}
+
+async function readBenchmarkLanes() {
+    const command = findCommand('rate-date-ranges');
+    const lanes = [];
+    let pages = 1;
+    for (let page = 1; page <= pages; page += 1) {
+        const result = await adminFetch(`${command.path}?page=${page}&pageSize=100`);
+        if (!result.ok) throw new Error(`Rate date ranges: ${sampleError(result)}`);
+        const { data, meta } = result.body ?? {};
+        if (!Array.isArray(data) || !Number.isSafeInteger(meta?.total) || meta.total < 0
+            || !Number.isInteger(meta.pageSize) || meta.pageSize <= 0 || meta.page !== page) {
+            throw new Error('The rate date ranges response was incomplete.');
+        }
+        const expected = Math.min(meta.pageSize, Math.max(0, meta.total - (page - 1) * meta.pageSize));
+        if (data.length !== expected) throw new Error('The rate date ranges response was incomplete.');
+        if (data.some(row => typeof row?.originPort !== 'string' || typeof row.destinationPort !== 'string')) {
+            throw new Error('The rate date ranges response contained an invalid lane.');
+        }
+        lanes.push(...data);
+        pages = Math.ceil(meta.total / meta.pageSize);
+    }
+    return lanes;
+}
+
+function writeBenchmarkCsv(out, rows) {
+    const directory = fs.mkdtempSync(path.join(path.dirname(path.resolve(out)), '.rate-benchmarks-'));
+    try {
+        const staging = path.join(directory, 'benchmarks.csv');
+        fs.writeFileSync(staging, benchmarkCsv(rows));
+        fs.renameSync(staging, out);
+    } finally {
+        fs.rmSync(directory, { recursive: true, force: true });
+    }
+}
+
+async function runBenchmarkDownload({ filePath = null, json = false } = {}) {
+    const sourceUrl = benchmarkSourceUrl(process.env.RATE_BENCHMARK_SOURCE_URL);
+    if (!sourceUrl) {
+        stderr.write('Set RATE_BENCHMARK_SOURCE_URL to a valid HTTPS address without credentials.\n');
+        return 2;
+    }
+    requireAdminKey();
+    try {
+        const lanes = await readBenchmarkLanes();
+        const sourceName = process.env.RATE_BENCHMARK_SOURCE_NAME?.trim() || 'market index';
+        const { rows, asOf, mapped, skipped } = await downloadBenchmarks({ lanes, sourceUrl, sourceName });
+        const enoughRows = mapped > 0 && rows.length * 2 >= mapped;
+        const out = enoughRows ? (filePath ?? defaultLaneCsvPath(`rate-benchmarks-${asOf}.csv`)) : null;
+        if (out) writeBenchmarkCsv(out, rows);
+
+        const written = enoughRows ? rows.length : 0;
+        if (json) {
+            stdout.write(`${JSON.stringify({ path: out, written, skipped })}\n`);
+        } else {
+            if (out) stdout.write(`${out}\n`);
+            stdout.write(`Wrote ${written} ${written === 1 ? 'lane' : 'lanes'}.\n`);
+            stdout.write(
+                `Skipped: ${skipped.noMapping} no mapping, ${skipped.pageNotFound} page not found, `
+                + `${skipped.noFigures} no figures, ${skipped.invalidFigures} figures failed the check.\n`
+            );
+        }
+        if (!enoughRows) {
+            if (mapped === 0) stderr.write('No current lanes have both ports mapped. No benchmark CSV was written.\n');
+            else stderr.write(`Only ${rows.length} of ${mapped} mapped lanes yielded valid figures. `
+                + 'The benchmark page layout may have changed. No benchmark CSV was written.\n');
+            return 1;
+        }
+        return 0;
+    } catch (error) {
+        stderr.write(`${error.message}\n`);
+        return 1;
+    }
 }
 
 async function runRateBenchmarks({ file = null, confirmed = false, json = false, ask = null } = {}) {
@@ -878,10 +1029,18 @@ async function runMenu() {
                 continue;
             }
             if (choice === String(RATE_BENCHMARKS_MENU_INDEX)) {
-                const file = await prompter.ask('Benchmark CSV path: ');
-                if (file && file.trim()) {
-                    await runRateBenchmarks({ file: file.trim(), ask: prompter.ask });
-                }
+                const latest = newestBenchmarkCsv();
+                const answer = await prompter.ask(latest ? `Benchmark CSV path: [${latest}] ` : 'Benchmark CSV path: ');
+                const file = answer == null ? null : answer.trim() || latest;
+                if (file) await runRateBenchmarks({ file, ask: prompter.ask });
+                continue;
+            }
+            if (choice === String(BENCHMARK_DOWNLOAD_MENU_INDEX)) {
+                await runBenchmarkDownload();
+                continue;
+            }
+            if (choice === String(BENCHMARK_VIEW_MENU_INDEX)) {
+                runBenchmarkView();
                 continue;
             }
             const index = Number(choice);
@@ -906,6 +1065,14 @@ async function main() {
     if (parsed.mode === 'client-agent') {
         process.exit(await runClientAgent({ confirmed: Boolean(parsed.yes) }));
     }
+    if (parsed.mode === 'rate-benchmarks-download') {
+        process.exitCode = await runBenchmarkDownload(parsed);
+        return;
+    }
+    if (parsed.mode === 'rate-benchmarks-view') {
+        process.exitCode = runBenchmarkView(parsed.filePath);
+        return;
+    }
     requireAdminKey();
     if (parsed.mode === 'auto-pull-forward') {
         const owners = await runAutoPullForward({ confirmed: parsed.yes, json: parsed.json });
@@ -913,10 +1080,20 @@ async function main() {
         return;
     }
     if (parsed.mode === 'rate-benchmarks') {
-        const prompter = parsed.file && !parsed.yes ? createPrompter() : null;
+        let file = parsed.file;
+        if (parsed.latest) {
+            file = newestBenchmarkCsv();
+            if (!file) {
+                process.exitCode = noBenchmarkCsv();
+                return;
+            }
+            const output = parsed.json ? stderr : stdout;
+            output.write(`Using benchmark CSV: ${file}\n`);
+        }
+        const prompter = file && !parsed.yes ? createPrompter() : null;
         try {
             process.exitCode = await runRateBenchmarks({
-                file: parsed.file,
+                file,
                 confirmed: parsed.yes,
                 json: parsed.json,
                 ask: prompter?.ask
