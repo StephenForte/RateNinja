@@ -953,7 +953,7 @@ async function runRateBenchmarks({ file = null, confirmed = false, json = false,
     return 0;
 }
 
-async function refreshBenchmarksBeforeBuild() {
+async function refreshBenchmarksBeforeBuild({ json = false } = {}) {
     const sourceUrl = benchmarkSourceUrl(process.env.RATE_BENCHMARK_SOURCE_URL);
     if (!sourceUrl) {
         stderr.write('Set RATE_BENCHMARK_SOURCE_URL to a valid HTTPS address without credentials. '
@@ -984,7 +984,8 @@ async function refreshBenchmarksBeforeBuild() {
             return false;
         }
         const count = loaded.body.rowCount;
-        stdout.write(`Loaded ${count} rate ${count === 1 ? 'benchmark' : 'benchmarks'}.\n`);
+        const output = json ? stderr : stdout;
+        output.write(`Loaded ${count} rate ${count === 1 ? 'benchmark' : 'benchmarks'}.\n`);
         return true;
     } catch (error) {
         stderr.write(`${error.message} Benchmarks were not loaded.\n`);
@@ -1124,7 +1125,9 @@ async function main() {
     }
     requireAdminKey();
     if (parsed.mode === 'auto-pull-forward') {
-        const refreshFailed = parsed.refreshBenchmarks ? !(await refreshBenchmarksBeforeBuild()) : false;
+        const refreshFailed = parsed.refreshBenchmarks
+            ? !(await refreshBenchmarksBeforeBuild({ json: parsed.json }))
+            : false;
         const owners = await runAutoPullForward({ confirmed: parsed.yes, json: parsed.json });
         const buildFailed = !owners || owners.some(owner => owner.status === 'failed');
         process.exitCode = refreshFailed || buildFailed ? 1 : 0;

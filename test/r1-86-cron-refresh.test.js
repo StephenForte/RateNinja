@@ -430,6 +430,21 @@ test('a successful refresh keeps the build exit code when an owner fails', async
         assert.deepEqual(localSource.requests.map(request => request.url), [BOSTON]);
         assert.deepEqual(filesUnder(work.home), []);
         assertSecretAbsent(result);
+
+        requests.length = 0;
+        localSource.requests.length = 0;
+        const jsonResult = await cli([...FLAG, '--json'], {
+            work,
+            baseUrl: 'http://127.0.0.1:' + appServer.address().port,
+            dbPath: path.join(directory, 'unused.db'),
+            sourceUrl: localSource.baseUrl,
+            cert: localSource.cert
+        });
+        assert.equal(jsonResult.status, 1, jsonResult.stderr);
+        assert.match(jsonResult.stderr, /^Loaded 1 rate benchmark\.\n$/);
+        assert.equal(jsonResult.stdout.includes('Loaded'), false);
+        assert.equal(JSON.parse(jsonResult.stdout).owners[0].reason, 'owner_failed');
+        assertSecretAbsent(jsonResult);
     } finally {
         appServer.close();
         await localSource.close();

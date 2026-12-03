@@ -204,7 +204,8 @@ the figures, the source cannot be read, or the load is refused. The build
 prices from the benchmarks already stored.
 
 When the refresh loads rows, the log prints `Loaded N rate benchmarks.` before
-the build output. The exit code is then the one the build would give on its
+the build output. With `--json`, that line goes to stderr and stdout is only
+the build JSON. The exit code is then the one the build would give on its
 own: 0 when every owner is built or skipped, and 1 when the request fails or
 an owner fails.
 
