@@ -31,7 +31,7 @@ const AUTO_PULL_FORWARD_MENU_INDEX = 15;
 const RATE_BENCHMARKS_MENU_INDEX = 16;
 const BENCHMARK_DOWNLOAD_MENU_INDEX = 17;
 const BENCHMARK_VIEW_MENU_INDEX = 18;
-const BENCHMARK_FILENAME = /^rate-benchmarks-.+\.csv$/;
+const BENCHMARK_FILENAME = /^rate-benchmarks-.*\.csv$/;
 const BENCHMARK_RATE_FIELDS = ['rate20d', 'rate40d', 'rate40hc'];
 const SAMPLE_PRESETS = ['alan', 'bob', 'testbuyer'];
 
@@ -778,16 +778,16 @@ function readBenchmarkCsv(filePath) {
     });
 }
 
-function printBenchmarkList(rows) {
+function printBenchmarkList(rows, showCount = true) {
     if (!Array.isArray(rows) || rows.length === 0) {
-        stdout.write('No rate benchmarks.\n');
+        if (showCount) stdout.write('No rate benchmarks.\n');
         return;
     }
     for (const row of rows) {
         const rates = BENCHMARK_RATE_FIELDS.map(field => `${field} ${row[field] ?? 'null'}`).join(', ');
         stdout.write(`${row.originPort} -> ${row.destinationPort}: ${rates}, ${row.asOf}, ${row.source}\n`);
     }
-    stdout.write(`${rows.length} rate ${rows.length === 1 ? 'benchmark' : 'benchmarks'}\n`);
+    if (showCount) stdout.write(`${rows.length} rate ${rows.length === 1 ? 'benchmark' : 'benchmarks'}\n`);
 }
 
 function newestBenchmarkCsv() {
@@ -823,8 +823,8 @@ function runBenchmarkView(file = null) {
         if (!chosen) return noBenchmarkCsv();
         const rows = readBenchmarkCsv(chosen);
         const dates = [...new Set(rows.map(row => row.asOf))].sort();
-        stdout.write(`${chosen}\nAs Of: ${dates.join(', ') || 'none'}\n${rows.length} rows\n`);
-        printBenchmarkList(rows);
+        stdout.write(`${chosen}\nAs Of: ${dates.join(', ') || 'none'}\n${rows.length} ${rows.length === 1 ? 'row' : 'rows'}\n`);
+        printBenchmarkList(rows, false);
         return 0;
     } catch (error) {
         stderr.write(`${error.message}\n`);
@@ -844,6 +844,8 @@ async function readBenchmarkLanes() {
             || !Number.isInteger(meta.pageSize) || meta.pageSize <= 0 || meta.page !== page) {
             throw new Error('The rate date ranges response was incomplete.');
         }
+        const expected = Math.min(meta.pageSize, Math.max(0, meta.total - (page - 1) * meta.pageSize));
+        if (data.length !== expected) throw new Error('The rate date ranges response was incomplete.');
         if (data.some(row => typeof row?.originPort !== 'string' || typeof row.destinationPort !== 'string')) {
             throw new Error('The rate date ranges response contained an invalid lane.');
         }
@@ -851,6 +853,17 @@ async function readBenchmarkLanes() {
         pages = Math.ceil(meta.total / meta.pageSize);
     }
     return lanes;
+}
+
+function writeBenchmarkCsv(out, rows) {
+    const directory = fs.mkdtempSync(path.join(path.dirname(path.resolve(out)), '.rate-benchmarks-'));
+    try {
+        const staging = path.join(directory, 'benchmarks.csv');
+        fs.writeFileSync(staging, benchmarkCsv(rows));
+        fs.renameSync(staging, out);
+    } finally {
+        fs.rmSync(directory, { recursive: true, force: true });
+    }
 }
 
 async function runBenchmarkDownload({ filePath = null, json = false } = {}) {
@@ -866,13 +879,14 @@ async function runBenchmarkDownload({ filePath = null, json = false } = {}) {
         const { rows, asOf, mapped, skipped } = await downloadBenchmarks({ lanes, sourceUrl, sourceName });
         const enoughRows = mapped > 0 && rows.length * 2 >= mapped;
         const out = enoughRows ? (filePath ?? defaultLaneCsvPath(`rate-benchmarks-${asOf}.csv`)) : null;
-        if (out) fs.writeFileSync(out, benchmarkCsv(rows));
+        if (out) writeBenchmarkCsv(out, rows);
 
+        const written = enoughRows ? rows.length : 0;
         if (json) {
-            stdout.write(`${JSON.stringify({ path: out, written: enoughRows ? rows.length : 0, skipped })}\n`);
+            stdout.write(`${JSON.stringify({ path: out, written, skipped })}\n`);
         } else {
             if (out) stdout.write(`${out}\n`);
-            stdout.write(`Wrote ${enoughRows ? rows.length : 0} lanes.\n`);
+            stdout.write(`Wrote ${written} ${written === 1 ? 'lane' : 'lanes'}.\n`);
             stdout.write(
                 `Skipped: ${skipped.noMapping} no mapping, ${skipped.pageNotFound} page not found, `
                 + `${skipped.noFigures} no figures, ${skipped.invalidFigures} figures failed the check.\n`

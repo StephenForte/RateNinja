@@ -53,16 +53,17 @@ function storedBenchmarks() {
     `).all().map(row => ({ ...row }));
 }
 
-test('downloads every page of current lanes, then views and loads the new UTC CSV through the real app', async t => {
+test('downloads every page of current lanes, then views and loads the new UTC CSV through the real app', async () => {
     const work = workspace(app.directory);
     const args = { app, work, source, env: { RATE_BENCHMARK_SOURCE_NAME: 'Sample, "synthetic"' } };
     const beforeRows = storedBenchmarks();
     source.requests.length = 0;
+    const started = new Date().toISOString().slice(0, 10);
     const downloaded = await cli([download, '--json'], args);
     assert.equal(downloaded.status, 0, downloaded.stderr);
     const result = JSON.parse(downloaded.stdout);
     const day = path.basename(result.path).match(/^rate-benchmarks-(\d{4}-\d{2}-\d{2})\.csv$/)[1];
-    assert.equal(day, new Date().toISOString().slice(0, 10));
+    assert.ok([started, new Date().toISOString().slice(0, 10)].includes(day), day);
     const file = path.join(work.downloads, `rate-benchmarks-${day}.csv`);
     assert.deepEqual(result, {
         path: file, written: 3, skipped: { noMapping: 1, pageNotFound: 0, noFigures: 0, invalidFigures: 0 }
@@ -104,7 +105,7 @@ test('downloads every page of current lanes, then views and loads the new UTC CS
     assert.deepEqual(storedBenchmarks(), expected);
     const listed = await cli([load, '--json'], args);
     assert.equal(listed.status, 0, listed.stderr);
-    assert.deepEqual(JSON.parse(listed.stdout).rows.map(({ loadedAt, ...row }) => row), expected);
+    assert.deepEqual(JSON.parse(listed.stdout).rows.map(({ id, loadedAt, ...row }) => row), expected);
 });
 
 test('defaults to the working directory without Downloads and overwrites an explicit output file', async t => {
@@ -120,7 +121,7 @@ test('defaults to the working directory without Downloads and overwrites an expl
     assert.match(name, /^rate-benchmarks-\d{4}-\d{2}-\d{2}\.csv$/);
     const file = path.join(work.cwd, name);
     assert.match(fs.readFileSync(file, 'utf8'), /Singapore,Boston,1234,2456,2789,[\d-]+,market index/);
-    assert.match(result.stdout, /Wrote 1 lanes/);
+    assert.match(result.stdout, /Wrote 1 lane\./);
     assert.match(result.stdout, /0 no mapping, 1 page not found, 0 no figures, 0 figures failed the check/);
     const explicit = path.join(work.root, 'other file.csv');
     fs.writeFileSync(explicit, 'old file');

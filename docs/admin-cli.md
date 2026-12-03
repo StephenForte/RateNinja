@@ -182,8 +182,8 @@ command calls the web service, which writes to its own database.
 
 Menu option 16, **Load rate benchmarks**, asks for a CSV path, prints how many
 rows it read, and asks before sending them. The one-shot command lists what
-is stored when `--file` is omitted. With `--file` it reads that CSV and sends
-it. `--yes` skips the question. `--json` prints the API body.
+is stored when both `--file` and `--latest` are omitted. With `--file` it reads
+that CSV and sends it. `--yes` skips the question. `--json` prints the API body.
 
 ```sh
 node scripts/rateninja-admin.js rate-benchmarks
