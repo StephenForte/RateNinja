@@ -1868,6 +1868,9 @@ any scope the client was not allowed.
 
 ### D-081 — Automatic pull-forward: sailings for every weekday, and gaps filled (2026-12-01; R1-82)
 
+- **Superseded 2026-12-03 by D-083:** the finding below was a wrong inference and the operator
+  chose to keep sailings sparse. R1-82 is reverted by R1-84. Kept for the record.
+
 - **Finding (planner, production, read-only, 2026-12-01, after the first build):** upcoming
   sailings went from 6,216 to 27,972 (+21,756, as planned), but the last departure is
   2027-01-13, not 2027-01-14, a Thursday; and 21,756 = 3.5 x 6,216, which fits 777 sailings on
@@ -1915,3 +1918,88 @@ any scope the client was not allowed.
 - **One wording:** the reason words live in one exported function used by the page and the CSV.
 - **Unchanged:** the 13 columns and their order, the other columns, the file name, runs with
   no refusals (byte-for-byte the same file), the page, the engine. No migration.
+
+### D-083 — Sailings stay sparse: D-081 is withdrawn and R1-82 reverted (2026-12-03; R1-84)
+
+- **What production showed (operator's plan output, 2026-12-03):** anchor 2027-01-14; rates
+  1,554 to copy; sailings 2027-01-14 to 2027-02-14, 87,024 to copy; gap days filled 24; empty
+  days 0. 87,024 = 56 days x 1,554, so a day with sailings holds 1,554 of them.
+- **Planner error:** D-081 rested on an inference from one total (21,756 = 3.5 x 6,216) read
+  as 777 sailings a day with a hole on Thursdays. It was wrong. At 1,554 a day the original
+  6,216 sailings sit on four days, 3, 6, 9 and 12 December: the data sails every third day.
+  The first build copied the week of 6 to 12 December, so the built window sails on Sunday,
+  Wednesday and Saturday (14 days x 1,554 = 21,756). No weekday was missing by accident.
+- **What R1-82 would do:** fill every day from 4 December to 14 February, about three times
+  the sailings (87,024 now, about 48,000 a month after, against about 16,000). The operator's
+  earlier "fill it" answered a question the planner had framed wrongly. Asked again with the
+  real figures, he chose to keep the sparse pattern.
+- **Decision:** R1-82 is reverted. Sailings follow D-079 again: the source is the seven days
+  ending on the latest departure before the window, each day to fill copies the source day
+  with the same weekday, nothing before that latest departure is filled. The `gapDaysFilled`
+  and `emptyDays` fields and the CLI line go with it.
+- **Effect:** each build repeats the latest week, so the pattern stays Sunday, Wednesday,
+  Saturday. The next build should plan 21,756 sailings (14 sailing days in 14 January to
+  14 February), not 87,024.
+- **Deadline:** before the cron run of 15 December 01:23 UTC, which would otherwise fill
+  every day. Until R1-84 is live the operator does not run the job with `--yes`.
+- **Unchanged:** rates, benchmark pricing (D-080), the window, both brakes, the cron, R1-83.
+  No migration.
+
+### D-084 — Admin CLI: download, view and load the monthly rate benchmarks (2026-12-03; R1-85)
+
+- **Request (operator, 2026-12-03):** a facility in the CLI to run the monthly benchmark
+  process on the 14th: one option to download the rates, one to view the current file (open
+  it and print it), one to upload the CSV to production for the cron.
+- **Correction to D-080 (planner, measured 2026-12-03):** D-080 said the index figures are
+  only served to a signed-in browser and that no job can read them. That was wrong; the planner
+  had only looked from a signed-in tab. Four lane pages fetched with no sign-in each returned
+  HTTP 200 with the 20ft, 40ft and 40HC figures in the page, and the site's `robots.txt`
+  allows every crawler on every path. A script can read the pages.
+- **Download (new):** CLI option 17 and one-shot `rate-benchmarks-download [--out PATH]
+  [--json]`. It reads the current lanes from production (`rate-date-ranges`, all pages), maps
+  each origin and destination to the source's page with `config/benchmark-ports.json`, fetches
+  one page per lane, one at a time with a pause between, reads the three figures, and writes
+  `rate-benchmarks-<YYYY-MM-DD>.csv` in the Downloads folder (same header as D-080, As Of =
+  today UTC). It prints lanes written and lanes skipped with the reason (no mapping, no page,
+  no figures).
+- **Where the source is named:** the site address comes from `RATE_BENCHMARK_SOURCE_URL` and
+  the Source text from `RATE_BENCHMARK_SOURCE_NAME` in the local `.env`. The repository holds
+  only the port-to-page mapping and a placeholder in `.env.example`. No figures in the
+  repository, as D-080.
+- **USEC:** mapped to the New York page, Source text marked "(New York figure)", as the
+  operator decided on 2026-12-01. A port with no mapping (Yangon today) is skipped.
+- **Guard:** if fewer than half of the mapped lanes give figures, or the three figures of a
+  lane are not in 100 to 100,000 with 20ft at most 40ft, the lane is skipped; under half
+  written means no file and a non-zero exit, so a changed page layout cannot load nonsense.
+- **View (new):** option 18 and `rate-benchmarks-view [--file PATH]` print the newest
+  `rate-benchmarks-*.csv` in Downloads: its path, date, row count and every row.
+- **Load (existing option 16):** `rate-benchmarks --latest` loads the newest file in
+  Downloads; the menu offers that file as the default. `--file` and the confirmation are as
+  now.
+- **Unchanged:** the server, the table, the pricing, the cron. No migration. The download
+  is not put in the cron in this task (it could be, now that no sign-in is needed; operator's
+  call later).
+
+### D-085 — The cron refreshes the benchmarks itself before it builds (2026-12-03; R1-86)
+
+- **Request (operator, 2026-12-03):** asked whether the benchmark download should also run
+  without him, he said yes to fully automatic. The CLI options of D-084 stay.
+- **Where it runs:** in the cron's own CLI process, not in the web service. The one-shot
+  `auto-pull-forward` gains `--refresh-benchmarks`: before the build it downloads the figures
+  with D-084's code (no file is written), loads them through the existing
+  `PUT /api/admin/v1/data/rate-benchmarks`, then runs the build as now. `render.yaml` changes
+  the cron's start command to add the flag and lists `RATE_BENCHMARK_SOURCE_URL` and
+  `RATE_BENCHMARK_SOURCE_NAME` for that service (dashboard values, never in the repository).
+- **Every scheduled run refreshes**, including runs that then skip the build (`beyond_limit`,
+  `recent_run`): about 146 page reads twice a month.
+- **When the refresh fails** (address not set, source unreachable, D-084's guard refuses the
+  result, or the load is refused): nothing is loaded, the stored benchmarks stay, the build
+  still runs with them, and the process exits non-zero after the build so Render marks the
+  run failed and the operator hears of it. Stored benchmarks older than 45 days are ignored
+  by the build as D-080 says, so prices then carry forward.
+- **Without the flag** the command behaves exactly as now. The menu's option 15 does not
+  refresh.
+- **Operator steps after merge:** set the two values on the cron service (or its shared
+  environment group) and sync the Blueprint.
+- **Unchanged:** the server, the table, pricing, the build, D-084's three CLI actions. No
+  migration.
