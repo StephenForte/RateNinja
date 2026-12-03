@@ -1979,3 +1979,27 @@ any scope the client was not allowed.
 - **Unchanged:** the server, the table, the pricing, the cron. No migration. The download
   is not put in the cron in this task (it could be, now that no sign-in is needed; operator's
   call later).
+
+### D-085 — The cron refreshes the benchmarks itself before it builds (2026-12-03; R1-86)
+
+- **Request (operator, 2026-12-03):** asked whether the benchmark download should also run
+  without him, he said yes to fully automatic. The CLI options of D-084 stay.
+- **Where it runs:** in the cron's own CLI process, not in the web service. The one-shot
+  `auto-pull-forward` gains `--refresh-benchmarks`: before the build it downloads the figures
+  with D-084's code (no file is written), loads them through the existing
+  `PUT /api/admin/v1/data/rate-benchmarks`, then runs the build as now. `render.yaml` changes
+  the cron's start command to add the flag and lists `RATE_BENCHMARK_SOURCE_URL` and
+  `RATE_BENCHMARK_SOURCE_NAME` for that service (dashboard values, never in the repository).
+- **Every scheduled run refreshes**, including runs that then skip the build (`beyond_limit`,
+  `recent_run`): about 146 page reads twice a month.
+- **When the refresh fails** (address not set, source unreachable, D-084's guard refuses the
+  result, or the load is refused): nothing is loaded, the stored benchmarks stay, the build
+  still runs with them, and the process exits non-zero after the build so Render marks the
+  run failed and the operator hears of it. Stored benchmarks older than 45 days are ignored
+  by the build as D-080 says, so prices then carry forward.
+- **Without the flag** the command behaves exactly as now. The menu's option 15 does not
+  refresh.
+- **Operator steps after merge:** set the two values on the cron service (or its shared
+  environment group) and sync the Blueprint.
+- **Unchanged:** the server, the table, pricing, the build, D-084's three CLI actions. No
+  migration.
