@@ -162,9 +162,7 @@ Render cron service `rate-ninja-cloudbbs-post` runs `node scripts/rateninja-admi
 Menu option 15, **Pull rates and sailings forward**, shows the plan for every
 contract owner and asks for confirmation. The one-shot command prints the
 same plan by default. Use `--yes` to apply the job, and add `--json` for the
-API response as JSON. The sailings summary shows how many gap days were filled
-and how many days remain empty. It lists up to ten empty dates. Use `--json`
-for the full list.
+API response as JSON.
 
 ```sh
 node scripts/rateninja-admin.js auto-pull-forward
