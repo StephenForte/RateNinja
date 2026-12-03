@@ -201,3 +201,33 @@ An empty rate cell is stored as null. A quoted field may contain a comma.
 The numbers in any example file are invented. `Source` is a free-text label.
 A bad file or a refused request exits non-zero. Options 1 through 15 are
 unchanged. See the [API contract](../API-README.md#rate-benchmarks-d-080).
+
+### Monthly rate benchmarks
+
+On the 14th of each month, download, view, then load the benchmarks. Set
+`RATE_BENCHMARK_SOURCE_URL` to the source's HTTPS address in your local
+environment or `.env`. Set `RATE_BENCHMARK_SOURCE_NAME` to customize the CSV
+label, which defaults to `market index`.
+
+1. **Download rate benchmarks** (menu 17) reads the current lanes and writes
+   `rate-benchmarks-YYYY-MM-DD.csv` to Downloads, using the UTC date. If there
+   is no Downloads directory, it writes to the current directory. Use
+   `--out PATH` to choose the path. A successful download overwrites an
+   existing file at that path. The command reports skipped lanes by reason.
+   Use `--json` for the path and counts as JSON. The download exits non-zero
+   without writing a CSV if fewer than half of the mapped lanes yield valid
+   figures. Resolve any download failure before moving on to view and load.
+2. **View latest benchmark file** (menu 18) prints the file path, As Of dates,
+   row count, and every row. It chooses the most recently modified
+   `rate-benchmarks-*.csv` in Downloads. Use `--file PATH` to view a file in a
+   different location, including a download saved in the current directory.
+3. **Load rate benchmarks** (menu 16) offers the same Downloads file as the
+   default path. The one-shot `--latest` flag chooses that file and prints the
+   path before confirmation. For a file elsewhere, use `--file PATH`.
+   Only the load sends rows to the RateNinja database.
+
+```sh
+node scripts/rateninja-admin.js rate-benchmarks-download
+node scripts/rateninja-admin.js rate-benchmarks-view
+node scripts/rateninja-admin.js rate-benchmarks --latest
+```

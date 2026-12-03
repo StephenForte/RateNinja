@@ -28,7 +28,9 @@ const MENU = [
     '13. Queue sample managed agents',
     '14. Create sample swarm lane CSV',
     '15. Pull rates and sailings forward',
-    '16. Load rate benchmarks'
+    '16. Load rate benchmarks',
+    '17. Download rate benchmarks',
+    '18. View latest benchmark file'
 ];
 
 let app;
