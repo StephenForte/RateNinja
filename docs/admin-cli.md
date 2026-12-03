@@ -167,16 +167,46 @@ API response as JSON.
 ```sh
 node scripts/rateninja-admin.js auto-pull-forward
 node scripts/rateninja-admin.js auto-pull-forward --yes
+node scripts/rateninja-admin.js auto-pull-forward --yes --refresh-benchmarks
 ```
 
 Successful and skipped runs exit 0. A request failure or an owner failure
 exits non-zero. See the [API contract](../API-README.md#automatic-pull-forward-d-079)
 for the response fields and skip reasons.
 
-Render service `rate-ninja-auto-pull-forward` runs the confirmed command at
-01:23 UTC on the 1st and 15th of each month (`23 1 1,15 * *`). Set
-`RATE_NINJA_ADMIN_API_KEY` for that service in the Render dashboard. The
-command calls the web service, which writes to its own database.
+`--refresh-benchmarks` requires `--yes`. Without `--yes` the command prints
+an error, exits 2, and does not fetch or load anything. A plan-only run never
+writes benchmarks. Menu option 15 does not refresh benchmarks and does not
+offer to.
+
+Render service `rate-ninja-auto-pull-forward` runs this command at 01:23 UTC
+on the 1st and 15th of each month (`23 1 1,15 * *`):
+
+```sh
+node scripts/rateninja-admin.js auto-pull-forward --yes --refresh-benchmarks
+```
+
+Before the build, the cron downloads the benchmark figures in its own process,
+keeps them in memory, and loads every accepted row with one
+`PUT /api/admin/v1/data/rate-benchmarks`. It does not write a file. It then
+runs the same build as `--yes` alone. Set `RATE_NINJA_ADMIN_API_KEY`,
+`RATE_BENCHMARK_SOURCE_URL`, and `RATE_BENCHMARK_SOURCE_NAME` for that service
+in the Render dashboard. The Blueprint lists the two source values with
+`sync: false` and does not store the values. The command calls the web
+service, which writes to its own database.
+
+A failed refresh leaves the stored benchmarks unchanged, prints the reason on
+stderr, and still runs the build. The process then exits 1, so the cron run
+is marked failed. In the run log the reason comes before the build output and
+ends with `Benchmarks were not loaded.` That happens when the source address
+is missing or not HTTPS, the lanes cannot be read, the download guard refuses
+the figures, the source cannot be read, or the load is refused. The build
+prices from the benchmarks already stored.
+
+When the refresh loads rows, the log prints `Loaded N rate benchmarks.` before
+the build output. The exit code is then the one the build would give on its
+own: 0 when every owner is built or skipped, and 1 when the request fails or
+an owner fails.
 
 ### Load rate benchmarks
 
