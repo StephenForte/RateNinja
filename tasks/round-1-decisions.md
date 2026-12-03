@@ -1868,6 +1868,9 @@ any scope the client was not allowed.
 
 ### D-081 — Automatic pull-forward: sailings for every weekday, and gaps filled (2026-12-01; R1-82)
 
+- **Superseded 2026-12-03 by D-083:** the finding below was a wrong inference and the operator
+  chose to keep sailings sparse. R1-82 is reverted by R1-84. Kept for the record.
+
 - **Finding (planner, production, read-only, 2026-12-01, after the first build):** upcoming
   sailings went from 6,216 to 27,972 (+21,756, as planned), but the last departure is
   2027-01-13, not 2027-01-14, a Thursday; and 21,756 = 3.5 x 6,216, which fits 777 sailings on
@@ -1915,3 +1918,29 @@ any scope the client was not allowed.
 - **One wording:** the reason words live in one exported function used by the page and the CSV.
 - **Unchanged:** the 13 columns and their order, the other columns, the file name, runs with
   no refusals (byte-for-byte the same file), the page, the engine. No migration.
+
+### D-083 — Sailings stay sparse: D-081 is withdrawn and R1-82 reverted (2026-12-03; R1-84)
+
+- **What production showed (operator's plan output, 2026-12-03):** anchor 2027-01-14; rates
+  1,554 to copy; sailings 2027-01-14 to 2027-02-14, 87,024 to copy; gap days filled 24; empty
+  days 0. 87,024 = 56 days x 1,554, so a day with sailings holds 1,554 of them.
+- **Planner error:** D-081 rested on an inference from one total (21,756 = 3.5 x 6,216) read
+  as 777 sailings a day with a hole on Thursdays. It was wrong. At 1,554 a day the original
+  6,216 sailings sit on four days, 3, 6, 9 and 12 December: the data sails every third day.
+  The first build copied the week of 6 to 12 December, so the built window sails on Sunday,
+  Wednesday and Saturday (14 days x 1,554 = 21,756). No weekday was missing by accident.
+- **What R1-82 would do:** fill every day from 4 December to 14 February, about three times
+  the sailings (87,024 now, about 48,000 a month after, against about 16,000). The operator's
+  earlier "fill it" answered a question the planner had framed wrongly. Asked again with the
+  real figures, he chose to keep the sparse pattern.
+- **Decision:** R1-82 is reverted. Sailings follow D-079 again: the source is the seven days
+  ending on the latest departure before the window, each day to fill copies the source day
+  with the same weekday, nothing before that latest departure is filled. The `gapDaysFilled`
+  and `emptyDays` fields and the CLI line go with it.
+- **Effect:** each build repeats the latest week, so the pattern stays Sunday, Wednesday,
+  Saturday. The next build should plan 21,756 sailings (14 sailing days in 14 January to
+  14 February), not 87,024.
+- **Deadline:** before the cron run of 15 December 01:23 UTC, which would otherwise fill
+  every day. Until R1-84 is live the operator does not run the job with `--yes`.
+- **Unchanged:** rates, benchmark pricing (D-080), the window, both brakes, the cron, R1-83.
+  No migration.
