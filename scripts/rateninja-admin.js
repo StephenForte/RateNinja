@@ -825,13 +825,6 @@ async function runAutoPullForward({ confirmed = false, json = false } = {}) {
             }
             const sailingRange = owner.fillRange ? rangeText(owner.fillRange) : owner.sailings.reason;
             stdout.write(`  Sailings ${sailingRange}: ${countText(owner.sailings)}\n`);
-            const { gapDaysFilled, emptyDays } = owner.sailings;
-            if (Array.isArray(emptyDays)) {
-                const dates = emptyDays.slice(0, 10).join(', ');
-                const remaining = emptyDays.length > 10 ? ` and ${emptyDays.length - 10} more` : '';
-                stdout.write(`  Gap days filled: ${gapDaysFilled}. Empty days: ${emptyDays.length}`
-                    + (dates ? ` (${dates}${remaining})` : '') + '\n');
-            }
         }
     }
     return owners;

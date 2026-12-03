@@ -253,12 +253,7 @@ The end is the day before the same day in the next month. If that month lacks
 that day, use its last day as the anniversary and subtract one day. For
 example, a 31 January 2027 start ends on 27 February 2027. The sailings fill
 can begin before the rate window to cover days following the last departure,
-starting no earlier than today. The job also fills empty days between today and
-the last pre-window departure. Each day copies the most recent matching weekday
-with live sailings in the preceding 56 days, including days filled in this run.
-Both responses include `sailings.gapDaysFilled`, the number of days filled before
-`fillRange`, and `sailings.emptyDays`, all remaining empty dates from today
-through the window end in order. Gap copies belong to the same Undo operation.
+starting no earlier than today.
 
 An owner can be skipped for `no_rates`, `recent_run` (automatic operation
 less than 24 hours ago), or `beyond_limit` (the window ends more than 90 UTC
