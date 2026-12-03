@@ -7,6 +7,27 @@ const { SOURCE_PAGE } = require('./helpers/r1-85');
 
 const sourceUrl = new URL('https://example.com/');
 
+for (const { shape, text, parses } of [
+    { shape: 'percentage', text: '-3.2%', parses: true },
+    { shape: 'new', text: 'new', parses: true },
+    { shape: 'transit range and percentage', text: '17–24 days +2.7%', parses: true },
+    { shape: 'intervening dollar amount', text: '$7,654', parses: false }
+]) {
+    test(`figure parser handles ${shape} between prices and labels`, async () => {
+        const page = `<main>20ft $2,147 ${text} 40ft $3,258 ${text} 40ft HC $4,369 new</main>`;
+        const { rows, skipped } = await downloadBenchmarks({
+            lanes: [{ originPort: 'Singapore', destinationPort: 'Boston' }],
+            sourceUrl,
+            fetchImpl: async () => new Response(page)
+        });
+        assert.equal(skipped.noFigures, parses ? 0 : 1);
+        assert.deepEqual(
+            rows.map(({ rate20d, rate40d, rate40hc }) => [rate20d, rate40d, rate40hc]),
+            parses ? [[2147, 3258, 4369]] : []
+        );
+    });
+}
+
 test('extracts the ordered figures and counts skips for malformed layouts and implausible amounts', async () => {
     const pages = {
         boston: SOURCE_PAGE,
