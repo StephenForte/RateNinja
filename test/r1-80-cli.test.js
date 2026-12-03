@@ -139,6 +139,12 @@ test('preserves menu items 1 through 14 and posts option 15 only after confirmat
     expectCalls('GET', 'GET', 'POST');
 });
 
+// R1-86 pin update.
+// Before: startCommand was `auto-pull-forward --yes`, and envVars were
+// NODE_VERSION plus RATE_NINJA_ADMIN_API_KEY.
+// After: startCommand adds `--refresh-benchmarks`, and envVars adds
+// RATE_BENCHMARK_SOURCE_URL and RATE_BENCHMARK_SOURCE_NAME, each sync: false.
+// Why: D-085 puts the benchmark refresh on this cron only.
 test('appends the new Render service with the existing Node pin and a dashboard-only admin key', () => {
     const yaml = fs.readFileSync(path.join(__dirname, '..', 'render.yaml'), 'utf8');
     const services = yaml.split(/^  - type: /m).slice(1);
@@ -155,11 +161,15 @@ test('appends the new Render service with the existing Node pin and a dashboard-
         '    plan: starter',
         '    schedule: "23 1 1,15 * *"',
         '    buildCommand: npm install',
-        '    startCommand: node scripts/rateninja-admin.js auto-pull-forward --yes',
+        '    startCommand: node scripts/rateninja-admin.js auto-pull-forward --yes --refresh-benchmarks',
         '    envVars:',
         '      - key: NODE_VERSION',
         `        value: ${nodeVersion}`,
         '      - key: RATE_NINJA_ADMIN_API_KEY',
+        '        sync: false',
+        '      - key: RATE_BENCHMARK_SOURCE_URL',
+        '        sync: false',
+        '      - key: RATE_BENCHMARK_SOURCE_NAME',
         '        sync: false'
     ].join('\n'));
 });

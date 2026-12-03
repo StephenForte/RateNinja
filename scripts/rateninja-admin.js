@@ -17,7 +17,9 @@ const { cloudBbsSettings, postCloudBbs } = require('../lib/cloudbbs-post');
 const { runClientAgent } = require('../lib/client-agent');
 const { previewManagedAgentPrompts } = require('../lib/managed-agent-prompts');
 const { runManagedAgents } = require('../lib/managed-agent-runner');
-const { BENCHMARK_HEADER, benchmarkCsv, benchmarkSourceUrl, downloadBenchmarks } = require('../lib/benchmark-download');
+const {
+    BENCHMARK_HEADER, benchmarkCsv, benchmarkDownloadAccepted, benchmarkSourceUrl, downloadBenchmarks
+} = require('../lib/benchmark-download');
 
 const DEFAULT_BASE_URL = 'https://rate-ninja.onrender.com';
 const QUIT_MENU_INDEX = 8;
@@ -92,7 +94,7 @@ const FILTER_TO_QUERY = {
 function usage() {
     const names = COMMANDS.map(command => command.name).join('|');
     stderr.write(
-        `Usage: node scripts/rateninja-admin.js [list|${names}|post-cloudbbs|client-agent|managed-agent-prompts|managed-agents-run|managed-agents-samples|swarm-lane-csv|auto-pull-forward|rate-benchmarks|rate-benchmarks-download|rate-benchmarks-view] [--company ID] [--carrier X] [--origin-port X] [--destination-port X] [--page N] [--page-size N] [--json] [--yes] [--user ID] [--seed SEED] [--out PATH] [--file PATH] [--latest]\n`
+        `Usage: node scripts/rateninja-admin.js [list|${names}|post-cloudbbs|client-agent|managed-agent-prompts|managed-agents-run|managed-agents-samples|swarm-lane-csv|auto-pull-forward|rate-benchmarks|rate-benchmarks-download|rate-benchmarks-view] [--company ID] [--carrier X] [--origin-port X] [--destination-port X] [--page N] [--page-size N] [--json] [--yes] [--refresh-benchmarks] [--user ID] [--seed SEED] [--out PATH] [--file PATH] [--latest]\n`
     );
 }
 
@@ -161,11 +163,19 @@ function parseArgs(argv) {
     if (commandName === 'rate-benchmarks-view') return parseBenchmarkFileAction(argv, '--file', false);
     if (commandName === 'auto-pull-forward') {
         const flags = argv.slice(1);
-        if (flags.some(flag => flag !== '--yes' && flag !== '--json')) {
+        const allowed = new Set(['--yes', '--json', '--refresh-benchmarks']);
+        if (flags.some(flag => !allowed.has(flag))) {
             usage();
             process.exit(2);
         }
-        return { mode: commandName, yes: flags.includes('--yes'), json: flags.includes('--json') };
+        const yes = flags.includes('--yes');
+        const refreshBenchmarks = flags.includes('--refresh-benchmarks');
+        if (refreshBenchmarks && !yes) {
+            stderr.write('auto-pull-forward --refresh-benchmarks requires --yes. '
+                + 'A plan-only run does not load benchmarks.\n');
+            process.exit(2);
+        }
+        return { mode: commandName, yes, json: flags.includes('--json'), refreshBenchmarks };
     }
     if (commandName === 'rate-benchmarks') {
         let yes = false;
@@ -877,7 +887,7 @@ async function runBenchmarkDownload({ filePath = null, json = false } = {}) {
         const lanes = await readBenchmarkLanes();
         const sourceName = process.env.RATE_BENCHMARK_SOURCE_NAME?.trim() || 'market index';
         const { rows, asOf, mapped, skipped } = await downloadBenchmarks({ lanes, sourceUrl, sourceName });
-        const enoughRows = mapped > 0 && rows.length * 2 >= mapped;
+        const enoughRows = benchmarkDownloadAccepted({ rows, mapped });
         const out = enoughRows ? (filePath ?? defaultLaneCsvPath(`rate-benchmarks-${asOf}.csv`)) : null;
         if (out) writeBenchmarkCsv(out, rows);
 
@@ -941,6 +951,46 @@ async function runRateBenchmarks({ file = null, confirmed = false, json = false,
     if (json) stdout.write(`${JSON.stringify(loaded.body)}\n`);
     else stdout.write(`Loaded ${loaded.body.rowCount} rate ${loaded.body.rowCount === 1 ? 'benchmark' : 'benchmarks'}.\n`);
     return 0;
+}
+
+async function refreshBenchmarksBeforeBuild({ json = false } = {}) {
+    const sourceUrl = benchmarkSourceUrl(process.env.RATE_BENCHMARK_SOURCE_URL);
+    if (!sourceUrl) {
+        stderr.write('Set RATE_BENCHMARK_SOURCE_URL to a valid HTTPS address without credentials. '
+            + 'Benchmarks were not loaded.\n');
+        return false;
+    }
+    try {
+        const lanes = await readBenchmarkLanes();
+        const sourceName = process.env.RATE_BENCHMARK_SOURCE_NAME?.trim() || 'market index';
+        const downloaded = await downloadBenchmarks({ lanes, sourceUrl, sourceName });
+        if (!benchmarkDownloadAccepted(downloaded)) {
+            const { rows, mapped } = downloaded;
+            const reason = mapped === 0
+                ? 'No current lanes have both ports mapped.'
+                : `Only ${rows.length} of ${mapped} mapped lanes yielded valid figures. `
+                    + 'The benchmark page layout may have changed.';
+            stderr.write(`${reason} Benchmarks were not loaded.\n`);
+            return false;
+        }
+        const loaded = await adminFetch('/api/admin/v1/data/rate-benchmarks', {
+            method: 'PUT',
+            body: { rows: downloaded.rows }
+        });
+        if (!loaded.ok) {
+            const row = Number.isInteger(loaded.body?.row) ? ` row ${loaded.body.row}` : '';
+            stderr.write(`Rate benchmarks${row}: ${loaded.body?.message || sampleError(loaded)}. `
+                + 'Benchmarks were not loaded.\n');
+            return false;
+        }
+        const count = loaded.body.rowCount;
+        const output = json ? stderr : stdout;
+        output.write(`Loaded ${count} rate ${count === 1 ? 'benchmark' : 'benchmarks'}.\n`);
+        return true;
+    } catch (error) {
+        stderr.write(`${error.message} Benchmarks were not loaded.\n`);
+        return false;
+    }
 }
 
 async function runAutoPullForward({ confirmed = false, json = false } = {}) {
@@ -1075,8 +1125,12 @@ async function main() {
     }
     requireAdminKey();
     if (parsed.mode === 'auto-pull-forward') {
+        const refreshFailed = parsed.refreshBenchmarks
+            ? !(await refreshBenchmarksBeforeBuild({ json: parsed.json }))
+            : false;
         const owners = await runAutoPullForward({ confirmed: parsed.yes, json: parsed.json });
-        process.exitCode = !owners || owners.some(owner => owner.status === 'failed') ? 1 : 0;
+        const buildFailed = !owners || owners.some(owner => owner.status === 'failed');
+        process.exitCode = refreshFailed || buildFailed ? 1 : 0;
         return;
     }
     if (parsed.mode === 'rate-benchmarks') {
