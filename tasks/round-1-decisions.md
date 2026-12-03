@@ -1944,3 +1944,38 @@ any scope the client was not allowed.
   every day. Until R1-84 is live the operator does not run the job with `--yes`.
 - **Unchanged:** rates, benchmark pricing (D-080), the window, both brakes, the cron, R1-83.
   No migration.
+
+### D-084 — Admin CLI: download, view and load the monthly rate benchmarks (2026-12-03; R1-85)
+
+- **Request (operator, 2026-12-03):** a facility in the CLI to run the monthly benchmark
+  process on the 14th: one option to download the rates, one to view the current file (open
+  it and print it), one to upload the CSV to production for the cron.
+- **Correction to D-080 (planner, measured 2026-12-03):** D-080 said the index figures are
+  only served to a signed-in browser and that no job can read them. That was wrong; the planner
+  had only looked from a signed-in tab. Four lane pages fetched with no sign-in each returned
+  HTTP 200 with the 20ft, 40ft and 40HC figures in the page, and the site's `robots.txt`
+  allows every crawler on every path. A script can read the pages.
+- **Download (new):** CLI option 17 and one-shot `rate-benchmarks-download [--out PATH]
+  [--json]`. It reads the current lanes from production (`rate-date-ranges`, all pages), maps
+  each origin and destination to the source's page with `config/benchmark-ports.json`, fetches
+  one page per lane, one at a time with a pause between, reads the three figures, and writes
+  `rate-benchmarks-<YYYY-MM-DD>.csv` in the Downloads folder (same header as D-080, As Of =
+  today UTC). It prints lanes written and lanes skipped with the reason (no mapping, no page,
+  no figures).
+- **Where the source is named:** the site address comes from `RATE_BENCHMARK_SOURCE_URL` and
+  the Source text from `RATE_BENCHMARK_SOURCE_NAME` in the local `.env`. The repository holds
+  only the port-to-page mapping and a placeholder in `.env.example`. No figures in the
+  repository, as D-080.
+- **USEC:** mapped to the New York page, Source text marked "(New York figure)", as the
+  operator decided on 2026-12-01. A port with no mapping (Yangon today) is skipped.
+- **Guard:** if fewer than half of the mapped lanes give figures, or the three figures of a
+  lane are not in 100 to 100,000 with 20ft at most 40ft, the lane is skipped; under half
+  written means no file and a non-zero exit, so a changed page layout cannot load nonsense.
+- **View (new):** option 18 and `rate-benchmarks-view [--file PATH]` print the newest
+  `rate-benchmarks-*.csv` in Downloads: its path, date, row count and every row.
+- **Load (existing option 16):** `rate-benchmarks --latest` loads the newest file in
+  Downloads; the menu offers that file as the default. `--file` and the confirmation are as
+  now.
+- **Unchanged:** the server, the table, the pricing, the cron. No migration. The download
+  is not put in the cron in this task (it could be, now that no sign-in is needed; operator's
+  call later).
