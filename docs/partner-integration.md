@@ -553,15 +553,21 @@ four-byte `RNR1` tag (`0x524e5231`) followed by that digest. See
 | --- | --- | --- |
 | `rateninja_get_swarm_options` | `rates:read` | Check premium access, available lane windows, containers, limits and CSV columns. |
 | `rateninja_list_swarms` | `rates:read` | Choose a saved company swarm. |
-| `rateninja_start_swarm_run` | `rates:read`, plus `bookings:write` for booking lanes | Start by swarmId, or save and start a named definition with lanes or lanesCsv. |
-| `rateninja_get_swarm_run` | `rates:read` | Read progress and results by runId, or omit it for the newest company run. |
+| `rateninja_start_swarm_run` | `rates:read`, plus `bookings:write` for `auto_book` booking lanes | Start by swarmId, or save and start a named definition with lanes or lanesCsv. `mode` is `auto_book` (default) or `recommend`. |
+| `rateninja_get_swarm_run` | `rates:read` | Read progress and results by runId, or omit it for the newest company run. A `recommend` run adds `recommendations`. |
 | `rateninja_cancel_swarm_run` | `bookings:write` | Request cancellation by runId. |
 
 Discovery includes all five tools for every customer. Options returns enabled false
 with contact information when premium access is disabled. Other swarm operations require
 premium access. Ask the user for lanes, price ranges, booking permissions and total caps.
-A booking-enabled start requires the current bookingCode and requests bookings within
-the caps without asking again. CSV input accepts up to 100,000 bytes and 25 lanes.
+`mode` `auto_book` is the default. A booking-enabled auto_book start requires the current
+bookingCode and `bookings:write`, and requests bookings within the caps without asking again.
+`mode` `recommend` searches only. It stores every snapshot lane with booking off, so nothing
+from that run can book. It needs no booking code, no `bookings:write`, and no caps or lane
+prices. Booking fields sent on an inline definition are ignored. A saved swarm that allows
+booking can still be started in `recommend`; the saved swarm is not changed. Every run
+reads `mode` `recommend` or `auto_book`. A run stored without `mode` reads as `auto_book`.
+CSV input accepts up to 100,000 bytes and 25 lanes.
 Format errors use the website parser’s wording. Lane errors use server messages,
 which can differ from wizard messages. Inspect problems for all affected rows.
 
@@ -569,3 +575,19 @@ Only one swarm runs per company. A run_active error identifies it by runId. If a
 definition was saved before the start failed, retry with the returned swarmId. A run
 can take minutes. Call the progress tool after pollAfterSeconds and relay progress
 each time. Polling ends when the interval is null.
+
+On a `recommend` run the progress tool adds `recommendations`, `noRate`, `ratesReadAt`,
+`final` and `nextStep`. An `auto_book` run does not. `recommendations` has one entry per
+lane that currently has a rate, ordered by priority (`high`, then `normal`, then `low`)
+and then `lanePosition`. The entry names the lane and the destination and sailing date its
+latest finished search used. `agentChoice` is the rate id that search stored, or null.
+`rates` holds at most five customer prices, lowest first, read at call time rather than
+stored. The agent's choice is marked `recommended` and carries its `reason`. It stays in
+the list when it is outside the five lowest, in the fifth place, and when it can no longer
+be matched, with `bookable` false and `stillAvailable` false. A lane with no rate at all
+is listed only in `noRate`, with the run's search words. `ratesReadAt.at` is the time of
+the call and `ratesReadAt.note` says the choice is from the run while the other rates are
+current. `final` is true once the run has ended. `nextStep` says to show the rates with
+the recommendation marked and to call `rateninja_create_booking_request` for each rate the
+user chooses, with that rate id, the container size, the slots the user gives and the
+booking code. No price in `rates` is a base contract price.

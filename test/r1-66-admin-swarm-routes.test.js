@@ -116,7 +116,7 @@ test('missing companyId is 400 and revoked, unlinked and unknown IDs have byte-i
 
 test('admin run DTOs add only customer identity and retain the recorded agent price', async () => {
     const runKeys = [
-        'id', 'swarmId', 'swarmName', 'status', 'startedByUserId', 'startedAt', 'finishedAt',
+        'id', 'swarmId', 'swarmName', 'status', 'mode', 'startedByUserId', 'startedAt', 'finishedAt',
         'summary', 'failureReason', 'totalSpendCap', 'totalSlotsCap', 'spendBooked', 'slotsBooked',
         'masterTurns', 'inputTokens', 'outputTokens', 'cancelRequested', 'laneCount', 'companyId', 'companyName'
     ];
