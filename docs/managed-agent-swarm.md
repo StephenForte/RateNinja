@@ -147,3 +147,16 @@ name and caps and omit its instructions and CloudBBS settings.
 ## Sample lane file
 
 `GET /api/admin/v1/swarm/lane-samples?userId=<id>` is an admin-key read, the same access as the managed-agent sample routes. Optional `seed` repeats a draw for the same user, UTC day and rates. The response describes 25 lanes drawn from that user's customer prices and includes the CSV text. It writes nothing except the admin read audit. The file uses the lane CSV columns above. It does not carry the swarm's total spend cap or total slots cap; those stay on the wizard's policy step. Admin CLI option 14 writes the returned file and prints the two cap values to type there. The route does not create a swarm.
+
+## Run a swarm from an MCP client
+
+A customer can discover premium access and available lanes with
+`rateninja_get_swarm_options`, then choose a saved definition with
+`rateninja_list_swarms` or supply a new one to `rateninja_start_swarm_run`.
+New definitions appear on the website. CSV format problems use the website parser’s words.
+Lane problems use the server’s save rules and messages, which can differ from the wizard’s.
+Each problem identifies its file row (header is row 1) or typed lane position.
+
+A run with booking enabled requires the current booking code and can request bookings
+within its caps without asking again. Only one swarm can run per company. Follow it
+with `rateninja_get_swarm_run` and request cancellation with `rateninja_cancel_swarm_run`.
