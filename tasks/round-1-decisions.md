@@ -2030,6 +2030,16 @@ any scope the client was not allowed.
   rules as `POST /api/swarms`, so it also appears on the website. The CSV is the website's
   file format, read by the website's own parser, at most 100,000 bytes and 25 lanes. A lane
   problem refuses the whole call with the row numbers.
+- **Corrected 2026-12-04 (R1-87 worker, before any code): the website checks a CSV row in
+  two places.** The file format is checked in `lane-csv.js`; the lane itself (container,
+  visible lane, rate window, flex, prices, slots) is checked by functions private to
+  `public/js/swarm/wizard.js`. The planner had run only a valid row. Decided: the website is
+  not changed. Through MCP, format problems use the website's parser and its words; lane
+  problems come from the server's own lane rules (`lib/swarms.js`, the rules `POST
+  /api/swarms` applies), every bad row reported with its file row number. The server's words
+  for a lane problem can differ from the website's. A file the website saves is accepted
+  here, and a file refused here cannot be saved on the website, because both end at the same
+  server rules.
 - **Booking code.** A run that can book needs the day's booking code in the start call, the
   same code `rateninja_create_booking_request` needs (D-043). Bookings the
   run then makes follow the run's caps and need no further code.
