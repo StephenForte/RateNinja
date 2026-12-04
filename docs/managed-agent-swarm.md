@@ -163,8 +163,11 @@ Each problem identifies its file row (header is row 1) or typed lane position.
 `auto_book` is the booking run above. A run with booking enabled requires the current booking
 code and `bookings:write`, and can request bookings within its caps without asking again.
 `recommend` asks for the same lanes, then only searches. The stored snapshot records
-`mode` `recommend` and every lane with `allowBookingRequest` false, so the booking guard
-refuses `booking_not_allowed` whatever the master agent asks. The saved swarm is not changed.
+`mode` `recommend` and every lane with booking off: `allowBookingRequest` false, and the
+lane's price and slot fields cleared. The booking guard refuses `booking_not_allowed`
+whatever the master agent asks. The saved swarm is not changed. A cleared slot count is
+what a booking-off lane already stores, so a rate stays bookable when its own cap allows
+at least one slot.
 A recommend start needs `rates:read` only: no booking code, no `bookings:write`, no caps,
 and no price or slot fields. Booking fields a client sends on an inline definition are ignored.
 A saved swarm whose lanes allow booking can be run in `recommend`.
@@ -176,7 +179,8 @@ An `auto_book` read has no `recommendations` field. A `recommend` read adds:
 - `recommendations`: one entry per lane that has at least one rate, sorted by priority
   (`high`, `normal`, `low`) and then `lanePosition`. Each entry has `lanePosition`, `rateType`,
   `originPort`, `containerType`, `priority`, the `destinationPort` and `sailingDate` the lane's
-  latest finished search used (the lane's own before a search has finished), `agentChoice`
+  latest completed search used (the lane's own before a search has completed; a failed or
+  cancelled later attempt does not replace that search), `agentChoice`
   (the `rateId` that search chose, or null), and `rates` (at most five).
 - `rates` is read when the tool is called, through `searchLane`, for those searched values.
   The matches are the customer's prices, sorted by price and then `rateId`. The first five

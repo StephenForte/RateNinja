@@ -78,6 +78,14 @@ it('starts recommend with rates:read and no booking code, and auto_book on that 
     t.mock.method(runs, 'start', (actor, swarmId, options = {}) => start(actor, swarmId, {
         ...options, env, fetchImpl: pausing.fetchImpl
     }));
+    for (const [id, slots, base] of [['r188-cap-1', 1, 2100], ['r188-cap-0', 0, 2200]]) {
+        insertRate(app.db, {
+            id, owner: 'managed-owner', origin: 'SHA', destination: 'LAX', carrier: 'MSC',
+            rate20: base, rate40: base, rate40hc: base, effective: utcDay(-1), expiration: utcDay(40),
+            maxSlotsAllowed: slots
+        });
+        app.db.prepare('UPDATE rates SET rate_type = ? WHERE id = ?').run('Port to Port', id);
+    }
     const saved = swarms.create(actors.creator, swarmBody({
         lanes: [bookingLane(), bookingLane({ priority: 'low' })], totalSpendCap: 5000, totalSlotsCap: 4
     }));
@@ -96,7 +104,9 @@ it('starts recommend with rates:read and no booking code, and auto_book on that 
         const row = app.db.prepare('SELECT * FROM swarm_runs WHERE id = ?').get(id);
         const snapshot = JSON.parse(row.snapshot);
         assert.equal(snapshot.mode, 'recommend');
-        assert.ok(snapshot.lanes.every(item => item.allowBookingRequest === false));
+        assert.ok(snapshot.lanes.every(item => item.allowBookingRequest === false
+            && item.bookingSlots === null && item.acceptMaxSlots === false
+            && item.priceMin === null && item.priceMax === null));
         for (const item of snapshot.lanes) {
             assert.equal(bookingTerms(row, snapshot, item, 'managed-rate-1').reason, 'booking_not_allowed');
         }
@@ -116,10 +126,16 @@ it('starts recommend with rates:read and no booking code, and auto_book on that 
         const kept = swarms.get(actors.creator, saved.id);
         assert.ok(kept.lanes.every(item => item.allowBookingRequest === true));
         assert.equal(kept.lanes[0].priceMin, 0);
+        assert.equal(kept.lanes[0].bookingSlots, 2);
+        assert.equal(kept.lanes[0].acceptMaxSlots, true);
         assert.equal(kept.totalSpendCap, 5000);
         const done = await rpc('get_swarm_run', { runId: id });
         assert.equal(done.final, true);
-        assert.equal(JSON.stringify(done).includes('1900'), false);
+        const shown = done.recommendations.flatMap(item => item.rates);
+        assert.equal(shown.find(item => item.rateId === 'r188-cap-1').bookable, true);
+        assert.equal(shown.find(item => item.rateId === 'r188-cap-0').bookable, false);
+        const text = JSON.stringify(done);
+        for (const base of ['1900', '2100', '2200']) assert.equal(text.includes(base), false, base);
     } finally {
         hold.resolve();
         app.db.prepare("UPDATE swarm_runs SET status = 'completed' WHERE id = ? AND status = 'running'").run(id);
@@ -285,6 +301,31 @@ it('lists at most five customer prices, keeps the agent choice, and orders lanes
     const sessionRead = await call(app.baseUrl, session, 'GET', '/api/swarm-runs/r188-rates');
     assert.equal(sessionRead.json.run.mode, 'recommend');
     assert.equal(Object.hasOwn(sessionRead.json.run, 'recommendations'), false);
+
+    const keptChoice = insertLaneRates(app.db, { destination: 'KEPT', bases: [2500] });
+    insertLaneRates(app.db, { destination: 'DROPPED', bases: [2600] });
+    insertRun(app.db, {
+        id: 'r188-failed', swarmId: 'r188-swarm', companyId: BUYER, userId: actors.creator.id,
+        status: 'completed', snapshot: {
+            name: 'Failed redirect', instructions: '', mode: 'recommend',
+            lanes: [snapshotLane(1, 'normal', 'KEPT', sailing)]
+        }
+    });
+    insertSearch(app.db, {
+        id: 'r188-kept', runId: 'r188-failed', position: 1, destination: 'KEPT', sailingDate: sailing,
+        rateId: keptChoice[0].id, price: keptChoice[0].price, report: 'First choice'
+    });
+    insertSearch(app.db, {
+        id: 'r188-dropped', runId: 'r188-failed', position: 1, attempt: 2, status: 'failed',
+        destination: 'DROPPED', sailingDate: utcDay(12), rateId: null, price: null, report: 'Redirect failed'
+    });
+    const failed = await rpc('get_swarm_run', { runId: 'r188-failed' });
+    assert.equal(failed.recommendations[0].destinationPort, 'KEPT');
+    assert.equal(failed.recommendations[0].sailingDate, sailing);
+    assert.equal(failed.recommendations[0].agentChoice, keptChoice[0].id);
+    assert.equal(failed.recommendations[0].rates.some(item => item.rateId.startsWith('r188-DROPPED')), false);
+    assert.equal(failed.recommendations[0].rates[0].recommended, true);
+    assert.equal(failed.recommendations[0].rates[0].reason, 'First choice');
 });
 
 it('reads a run stored without mode as auto_book and sets final from the ending state', async () => {

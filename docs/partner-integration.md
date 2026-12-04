@@ -562,8 +562,9 @@ with contact information when premium access is disabled. Other swarm operations
 premium access. Ask the user for lanes, price ranges, booking permissions and total caps.
 `mode` `auto_book` is the default. A booking-enabled auto_book start requires the current
 bookingCode and `bookings:write`, and requests bookings within the caps without asking again.
-`mode` `recommend` searches only. It stores every snapshot lane with booking off, so nothing
-from that run can book. It needs no booking code, no `bookings:write`, and no caps or lane
+`mode` `recommend` searches only. It stores every snapshot lane with booking off, including
+cleared price and slot fields, so nothing from that run can book. A rate's own slot cap
+still decides `bookable`. It needs no booking code, no `bookings:write`, and no caps or lane
 prices. Booking fields sent on an inline definition are ignored. A saved swarm that allows
 booking can still be started in `recommend`; the saved swarm is not changed. Every run
 reads `mode` `recommend` or `auto_book`. A run stored without `mode` reads as `auto_book`.
@@ -580,7 +581,8 @@ On a `recommend` run the progress tool adds `recommendations`, `noRate`, `ratesR
 `final` and `nextStep`. An `auto_book` run does not. `recommendations` has one entry per
 lane that currently has a rate, ordered by priority (`high`, then `normal`, then `low`)
 and then `lanePosition`. The entry names the lane and the destination and sailing date its
-latest finished search used. `agentChoice` is the rate id that search stored, or null.
+latest completed search used. A failed or cancelled later attempt does not hide that
+search. `agentChoice` is the rate id that search stored, or null.
 `rates` holds at most five customer prices, lowest first, read at call time rather than
 stored. The agent's choice is marked `recommended` and carries its `reason`. It stays in
 the list when it is outside the five lowest, in the fifth place, and when it can no longer

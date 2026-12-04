@@ -34,14 +34,16 @@ function insertRun(db, { id, swarmId, companyId, userId, status, snapshot }) {
 }
 
 function insertSearch(db, row) {
+    const status = row.status || 'completed';
     db.prepare(`
         INSERT INTO swarm_run_agents (
             id, run_id, role, lane_position, attempt, status, origin_port, destination_port, sailing_date,
             started_at, finished_at, report, rate_id, price
-        ) VALUES (?, ?, 'search', ?, ?, 'completed', ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, 'search', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
-        row.id, row.runId, row.position, row.attempt || 1, row.origin || 'SHA', row.destination, row.sailingDate,
-        '2026-12-04T12:01:00.000Z', '2026-12-04T12:02:00.000Z', row.report, row.rateId, row.price
+        row.id, row.runId, row.position, row.attempt || 1, status, row.origin || 'SHA', row.destination, row.sailingDate,
+        '2026-12-04T12:01:00.000Z', status === 'running' ? null : '2026-12-04T12:02:00.000Z',
+        row.report, row.rateId, row.price
     );
 }
 
