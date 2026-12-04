@@ -519,7 +519,7 @@ Customers use OAuth with `bookings:write` to call `POST /api/partner/v1/me/booki
 
 Read the current nine-character code from the [CloudBBS rn announcement](https://cloudbbs.ai/supa/rn). Each option 9 post rotates the code. RateNinja trims and compares codes case-insensitively and may cache the current code for up to 60 seconds. An omitted, blank or wrong code returns HTTP 403 `invalid_booking_code`. If RateNinja cannot read a valid code, it returns HTTP 503 `booking_code_unavailable`, even when the request omits the code. MCP includes the error in `result.structuredContent.error`. Website bookings use the signed-in session and require no code.
 
-Customer rate and booking responses never receive base prices, margins or owner company ids. Customer REST sailing list rows match the session view, including its ownerCompanyId field. Owner rates, single sailings, predictive pricing, sailing date ranges, predictive date ranges and decisions return 403 owner_only to customer OAuth tokens. MCP sailing tools remain owner-only. Owners receive 403 customer_only on available-rates and create. MCP calls enforce company type before scopes and arguments; tools/list shows customers profile, the four current-rate reference lookups (rate-date-ranges, origin-ports, destination-ports, contract-owners), available rates, booking list, booking read and booking create. Owner discovery keeps the prior owner tools and adds the six reference lookups. Create annotations are readOnlyHint false, destructiveHint false and idempotentHint false; the tool changes data. The available-rates list is read-only. Company type is live on each call. Scopes remain independently required, and discovery advertises all five scopes. Connected apps lets both supported types list and revoke grants; revoked credentials stop working.
+Customer rate and booking responses never receive base prices, margins or owner company ids. Customer REST sailing list rows match the session view, including its ownerCompanyId field. Owner rates, single sailings, predictive pricing, sailing date ranges, predictive date ranges and decisions return 403 owner_only to customer OAuth tokens. MCP sailing tools remain owner-only. Owners receive 403 customer_only on available-rates and create. MCP calls enforce company type before scopes and arguments; tools/list shows customers profile, the four current-rate reference lookups (rate-date-ranges, origin-ports, destination-ports, contract-owners), available rates, booking list, booking read, booking create and the five customer swarm tools. Owner discovery keeps the prior owner tools and adds the six reference lookups. Create annotations are readOnlyHint false, destructiveHint false and idempotentHint false; the tool changes data. The available-rates list is read-only. Company type is live on each call. Scopes remain independently required, and discovery advertises all five scopes. Connected apps lets both supported types list and revoke grants; revoked credentials stop working.
 
 Current-rate reference lookups (rate-date-ranges, origin-ports, destination-ports, contract-owners) use the same linked-owner current-rate set as available-rates for customers and the owner's own current rates for owners. A rate is current when it is not soft-deleted and its expiration allows use today in UTC (blank expiration or expiring today qualifies); rates not yet effective are included. These responses never include prices. Each rate-date-range row includes `maxSlotsAllowedMin` and `maxSlotsAllowedMax` immediately after `rateCount`: the lowest and highest non-null max slots among the grouped rates, or null and null when every grouped rate is null.
 
@@ -546,3 +546,26 @@ compact UTF-8 JSON. Apply Ethereum Keccak-256, compare the digest with `receiptH
 check that the successful chain ID 852 transaction identified by `txHash` carries the
 four-byte `RNR1` tag (`0x524e5231`) followed by that digest. See
 [Verify a receipt](booking-requests.md#verify-a-receipt).
+
+### Customer MCP swarm tools
+
+| Tool | Scope | Use |
+| --- | --- | --- |
+| `rateninja_get_swarm_options` | `rates:read` | Check premium access, available lane windows, containers, limits and CSV columns. |
+| `rateninja_list_swarms` | `rates:read` | Choose a saved company swarm. |
+| `rateninja_start_swarm_run` | `rates:read`, plus `bookings:write` for booking lanes | Start by swarmId, or save and start a named definition with lanes or lanesCsv. |
+| `rateninja_get_swarm_run` | `rates:read` | Read progress and results by runId, or omit it for the newest company run. |
+| `rateninja_cancel_swarm_run` | `bookings:write` | Request cancellation by runId. |
+
+Discovery includes all five tools for every customer. Options returns enabled false
+with contact information when premium access is disabled. Other swarm operations require
+premium access. Ask the user for lanes, price ranges, booking permissions and total caps.
+A booking-enabled start requires the current bookingCode and requests bookings within
+the caps without asking again. CSV input accepts up to 100,000 bytes and 25 lanes.
+Format errors use the website parser’s wording. Lane errors use server messages,
+which can differ from wizard messages. Inspect problems for all affected rows.
+
+Only one swarm runs per company. A run_active error identifies it by runId. If a new
+definition was saved before the start failed, retry with the returned swarmId. A run
+can take minutes. Call the progress tool after pollAfterSeconds and relay progress
+each time. Polling ends when the interval is null.

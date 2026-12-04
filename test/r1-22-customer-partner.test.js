@@ -14,6 +14,13 @@ const { leaksBasePrice } = require('./helpers/no-base-price');
 const { SCOPES } = require('../lib/constants');
 const ALL = 'profile:read rates:read sailings:read bookings:read bookings:write';
 const ROOT = '/api/partner/v1/me';
+const swarmTools = [
+    'rateninja_get_swarm_options',
+    'rateninja_list_swarms',
+    'rateninja_start_swarm_run',
+    'rateninja_get_swarm_run',
+    'rateninja_cancel_swarm_run'
+];
 const customerTools = [
     'rateninja_get_my_profile',
     'rateninja_list_rate_date_ranges',
@@ -23,7 +30,8 @@ const customerTools = [
     'rateninja_list_my_booking_requests',
     'rateninja_get_my_booking_request',
     'rateninja_list_available_rates',
-    'rateninja_create_booking_request'
+    'rateninja_create_booking_request',
+    ...swarmTools
 ];
 const ownerOnlyReferenceTools = [
     'rateninja_list_sailing_date_ranges',
@@ -149,7 +157,7 @@ describe('R1-22 customer partner boundary', { concurrency: 1 }, () => {
         }
     });
 
-    it('publishes the prior customer tools plus four reference lookups, without owner-only lookups', async () => {
+    it('publishes the customer tools, four reference lookups and five swarm tools, without owner-only lookups', async () => {
         const listed = await mcpCall(app.baseUrl, token.access_token, 'tools/list', {});
         assert.deepEqual(listed.body.result.tools.map(t => t.name), customerTools);
         for (const name of ownerOnlyReferenceTools) {
@@ -168,7 +176,7 @@ describe('R1-22 customer partner boundary', { concurrency: 1 }, () => {
             'rateninja_list_my_sailings',
             'rateninja_get_my_sailing',
             'rateninja_get_my_predictive_pricing',
-            ...customerTools.filter(name => !['rateninja_list_available_rates', 'rateninja_create_booking_request'].includes(name)),
+            ...customerTools.filter(name => !swarmTools.includes(name) && !['rateninja_list_available_rates', 'rateninja_create_booking_request'].includes(name)),
             ...ownerOnlyReferenceTools,
             'rateninja_decide_booking_request'
         ]) {

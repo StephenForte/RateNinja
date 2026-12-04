@@ -108,7 +108,12 @@ const CUSTOMER_TOOLS = [
     'rateninja_list_my_booking_requests',
     'rateninja_get_my_booking_request',
     'rateninja_list_available_rates',
-    'rateninja_create_booking_request'
+    'rateninja_create_booking_request',
+    'rateninja_get_swarm_options',
+    'rateninja_list_swarms',
+    'rateninja_start_swarm_run',
+    'rateninja_get_swarm_run',
+    'rateninja_cancel_swarm_run'
 ];
 
 module.exports = {
