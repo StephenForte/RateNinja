@@ -2003,3 +2003,70 @@ any scope the client was not allowed.
   environment group) and sync the Blueprint.
 - **Unchanged:** the server, the table, pricing, the build, D-084's three CLI actions. No
   migration.
+
+### D-086 — A client starts and follows a swarm run through MCP (2026-12-04; R1-87)
+
+- **Request (operator, 2026-12-04):** a client such as Muse, Claude or ChatGPT starts an agent
+  swarm through the MCP server. The client asks the user for the lanes, prices and caps, or
+  takes a lane CSV; the user sees progress while the run works and the result at the end, as
+  on the website. Premium access is required, as on the website.
+- **Read on main `ad47526` before deciding:** `POST /mcp` answers one JSON body per call and
+  pushes nothing. `runs.start(actor, swarmId)` needs only the user and a saved swarm, and the
+  MCP token carries the user. The lane CSV rules and the progress numbers live in two browser
+  modules with no page dependency (`public/js/swarm/lane-csv.js`, `public/js/swarm/run-csv.js`);
+  Node 26.12.1 loads both with `import()` (run by the planner). Adding a name to `SCOPES`
+  changes the seeded client and the admin client page (noted 2026-11-03, R1-21).
+- **Five customer tools**, published to every customer token:
+  `rateninja_get_swarm_options` (is the company enabled, the lanes on offer with their rate
+  windows, container types, limits, CSV columns), `rateninja_list_swarms`,
+  `rateninja_start_swarm_run`, `rateninja_get_swarm_run`, `rateninja_cancel_swarm_run`.
+- **Premium gate is the website's gate.** The company needs the swarm flag on, with its
+  CloudBBS project and token, set by a system admin (D-062). A call from another company
+  answers `swarm_not_enabled` as a tool error. Nothing new is stored for a client.
+- **No new scope.** Reads need `rates:read`. Starting a run whose lanes can book, and
+  cancelling, need `bookings:write`.
+- **Start** takes a saved `swarmId`, or a definition (`name`, `instructions`, both caps, and
+  `lanes` or `lanesCsv`). A definition is saved as a swarm first, through the same code and
+  rules as `POST /api/swarms`, so it also appears on the website. The CSV is the website's
+  file format, read by the website's own parser, at most 100,000 bytes and 25 lanes. A lane
+  problem refuses the whole call with the row numbers.
+- **Booking code.** A run that can book needs the day's booking code in the start call, the
+  same code `rateninja_create_booking_request` needs (D-043). Bookings the
+  run then makes follow the run's caps and need no further code.
+- **Progress is polled.** `rateninja_get_swarm_run` returns the run, the steps, the six
+  counts and the bar text the website shows, each lane's result in the words of the website's
+  table, the master agent's notes, refused bookings, and `pollAfterSeconds` (10 while running,
+  null after). With no `runId` it returns the company's newest run. The numbers come from the
+  website's own functions, so the two cannot drift. Partner rate limit stays 60 calls a minute.
+- **One run per company** stays the rule; `run_active` carries the running run's id.
+- **Unchanged:** the engine, its limits, the prompts, the website, the session routes, the
+  schema. No migration.
+- **Planner assumptions, flagged to the operator 2026-12-04:** "token access" means the
+  company's premium flag and CloudBBS token, not a new per-client secret; a booking run from
+  a client needs the booking code; progress by polling is acceptable (the server cannot push
+  to a chat client); the existing scopes are reused.
+
+### D-087 — A swarm run that only recommends: the user chooses what to book (2026-12-04; R1-88)
+
+- **Request (operator, 2026-12-04):** the second way to run a swarm from a client. Same
+  questions at the start; the swarm searches, and the user is shown the rates found, sorted,
+  with a suggestion, and chooses which to book.
+- **`mode` on `rateninja_start_swarm_run`:** `auto_book` (default, D-086) or `recommend`.
+  A `recommend` run stores `mode` in its snapshot and stores every lane with booking off, so
+  the engine's own guard (`booking_not_allowed`) refuses any booking whatever the master agent
+  asks. It needs no caps, no booking code and no `bookings:write`. A saved swarm whose lanes
+  allow booking can be run in `recommend`; the saved swarm is not changed.
+- **`rateninja_get_swarm_run` gains `recommendations`** on a `recommend` run: one entry per
+  lane whose latest search found a rate, with the rate id, carrier, customer price, container,
+  the destination and sailing date actually searched, `maxSlotsAllowed`, whether it can be
+  booked now (read live), the lane's priority and the search agent's reason. Sorted by
+  priority (high first), then price, lowest first. Lanes with no rate are listed apart. The
+  master agent's summary is the suggestion in words. The list is final when the run has ended.
+- **Booking the chosen rates** is the existing `rateninja_create_booking_request`, one call per
+  rate, with the booking code and the slots the user gives. The swarm caps do not apply to
+  those; the per-rate slot limit does.
+- **Website:** a `recommend` run appears in Runs like any run with booking off. The run page
+  is not changed.
+- **Unchanged:** the engine loop, its limits, the prompts, the schema. No migration.
+- **Planner assumption, flagged:** one rate per lane (the search agent's choice), not every
+  match on the lane.
