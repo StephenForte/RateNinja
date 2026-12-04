@@ -2041,10 +2041,10 @@ any scope the client was not allowed.
 - **One run per company** stays the rule; `run_active` carries the running run's id.
 - **Unchanged:** the engine, its limits, the prompts, the website, the session routes, the
   schema. No migration.
-- **Planner assumptions, flagged to the operator 2026-12-04:** "token access" means the
-  company's premium flag and CloudBBS token, not a new per-client secret; a booking run from
-  a client needs the booking code; progress by polling is acceptable (the server cannot push
-  to a chat client); the existing scopes are reused.
+- **Planner assumptions, confirmed by the operator 2026-12-04 ("looks good"):** "token access"
+  means the company's premium flag and CloudBBS token, not a new per-client secret; a booking
+  run from a client needs the booking code; progress by polling is acceptable (the server
+  cannot push to a chat client); the existing scopes are reused.
 
 ### D-087 — A swarm run that only recommends: the user chooses what to book (2026-12-04; R1-88)
 
@@ -2057,16 +2057,29 @@ any scope the client was not allowed.
   asks. It needs no caps, no booking code and no `bookings:write`. A saved swarm whose lanes
   allow booking can be run in `recommend`; the saved swarm is not changed.
 - **`rateninja_get_swarm_run` gains `recommendations`** on a `recommend` run: one entry per
-  lane whose latest search found a rate, with the rate id, carrier, customer price, container,
-  the destination and sailing date actually searched, `maxSlotsAllowed`, whether it can be
-  booked now (read live), the lane's priority and the search agent's reason. Sorted by
-  priority (high first), then price, lowest first. Lanes with no rate are listed apart. The
-  master agent's summary is the suggestion in words. The list is final when the run has ended.
+  lane, each with up to five rates and the search agent's choice marked (operator, 2026-12-04:
+  about five rates per lane with the agent's recommendation indicated; this replaces the
+  planner's first draft of one rate per lane).
+  - The rates are read live when the tool is called, with the same match the search agent
+    reads (`searchLane` in `lib/swarm-guards.js`), for the destination and sailing date that
+    lane's latest search used. They are the five lowest customer prices for the lane's
+    container. Each has the rate id, carrier, contract owner name, price, rate dates,
+    `maxSlotsAllowed` and whether it can be booked now.
+  - The agent's choice has `recommended: true` and carries the agent's reason. It is always
+    in the list: when it is not among the five lowest it takes the fifth place. When it can
+    no longer be read it is listed with `bookable: false` and no price change is invented.
+    A lane where the agent chose nothing still lists its rates, none marked.
+  - Rates inside a lane are sorted by price, lowest first. Lanes are sorted by priority (high
+    first), then position. Lanes with no rate at all are listed apart.
+  - The engine stores only the agent's choice, so the other rates are today's, not a record
+    of what the agent saw. The response says so. The master agent's summary is the suggestion
+    in words. The list is final when the run has ended.
 - **Booking the chosen rates** is the existing `rateninja_create_booking_request`, one call per
   rate, with the booking code and the slots the user gives. The swarm caps do not apply to
   those; the per-rate slot limit does.
 - **Website:** a `recommend` run appears in Runs like any run with booking off. The run page
   is not changed.
 - **Unchanged:** the engine loop, its limits, the prompts, the schema. No migration.
-- **Planner assumption, flagged:** one rate per lane (the search agent's choice), not every
-  match on the lane.
+- **Operator answers, 2026-12-04:** D-086's assumptions stand; about five rates per lane with
+  the agent's choice marked. Planner's reading of "about five", flagged: at most five, the
+  lowest prices, read live.
