@@ -2093,3 +2093,28 @@ any scope the client was not allowed.
 - **Operator answers, 2026-12-04:** D-086's assumptions stand; about five rates per lane with
   the agent's choice marked. Planner's reading of "about five", flagged: at most five, the
   lowest prices, read live.
+
+### D-088 — A swarm lane takes the next sailing on or after its date (2026-12-04; R1-89)
+
+- **Found (2026-12-04, first swarm run from a chat client, run `55b70ed5`):** three lanes asked
+  for 2026-12-11, inside the rate window 2026-11-20 to 2026-12-14, and all ended `No rate`. The
+  sailings leave 2026-12-12. The server had offered the rates: `searchLane` returns every rate
+  whose window holds the date, and the sailings on or after it. The search agent refused them
+  because no sailing left on the exact day.
+- **Reproduced by the planner** against `claude-sonnet-5-5` with the engine's request shape
+  (the prompt on main, the two search tools, one lane, two rates, sailings 12, 15 and 18
+  December): 5 of 5 replies reported no rate.
+- **Operator, 2026-12-04:** a lane takes the next sailing on or after its date.
+- **Rule:** a lane's sailing date is the earliest day the customer can ship. A rate fits when
+  the server returns it for the lane and at least one listed sailing leaves on or after that
+  date. The agent reports no rate only when there is no rate, or no sailing at all. The
+  agent's reason names the departure date of the earliest listed sailing.
+- **How:** one sentence group added to `prompts/swarm-search.md`. With it the same request gave
+  5 of 5 the lowest-priced rate; with no sailings 5 of 5 no rate; with no rates 5 of 5 no rate.
+- **Applies to** website swarms and MCP swarms alike; they share the engine. Sailings are
+  every third day (D-083), so before this about two dates in three could not find a rate
+  without flex days.
+- **Unchanged:** the rate match in code (window, container, price range), flex days and
+  redirects, booking guards, caps, the stored sailing date of a lane (it stays the date asked
+  for), the master and booking prompts, the managed agents on `/agents`. No migration.
+- **Planner's reading, flagged:** a rate with no sailing listed at all is still "no rate".
