@@ -106,6 +106,7 @@ Review shows the swarm name, both caps and the lane count together, with None fo
 - Run states are `running`, `completed`, `failed`, `cancelled` and `interrupted`. Rates and
   booking permissions are checked live against the saved run policy. Existing booking
   requests remain pending with Kings after cancellation, error or restart.
+  The run summary states the spend and slots the server counted.
 - The service posts the snapshot, notes and reports in one thread in the configured private
   CloudBBS project. Large entries use numbered parts. A CloudBBS failure ends the run with
   `failureReason: "cloudbbs"`. SQLite retains the run and any requests made to that point.
