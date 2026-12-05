@@ -2118,3 +2118,8 @@ any scope the client was not allowed.
   redirects, booking guards, caps, the stored sailing date of a lane (it stays the date asked
   for), the master and booking prompts, the managed agents on `/agents`. No migration.
 - **Planner's reading, flagged:** a rate with no sailing listed at all is still "no rate".
+- **Amended 2026-12-05 (R1-90):** the rule also binds the master agent. Measured on main `2989ed2` against the live model: with the
+  sailing one day after the lane date, 3 of 5 booking runs booked nothing, calling the rate ineligible for the date; with the sailing on
+  the date, 3 of 3 booked. `prompts/swarm-master.md` gains: "A lane's sailing date is the earliest day the customer can ship. A rate
+  reported by the lane's search agent is eligible when its sailing departs on or after that date; a later sailing is not a reason to
+  skip the lane, and it needs no date flex." With it, 5 of 5 runs booked. The server's booking checks are unchanged.
