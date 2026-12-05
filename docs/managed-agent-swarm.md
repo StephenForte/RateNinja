@@ -115,6 +115,8 @@ Review shows the swarm name, both caps and the lane count together, with None fo
 - Provisional limits are 40 master turns, 6 turns per sub-agent, 15 minutes per run, five
   concurrent searches and one booking agent at a time.
 
+A lane's sailing date is the earliest day to ship. The search takes the next sailing on or after it. A lane with no sailing listed ends "No rate". The search report names the departure.
+
 ## Running a swarm
 
 An enabled customer company sees Run on every saved swarm. Run asks for confirmation, naming the swarm and saying the run may request bookings inside its caps, then `POST /api/swarms/{id}/runs`. A 202 opens that run. Step 5 of the wizard has Save and run beside Save. Save and run saves, then starts, with no second confirmation. If the start is refused, the swarm stays in the list and the message is shown. `run_active` also offers the running run. `swarm_not_ready` shows each missing requirement.
