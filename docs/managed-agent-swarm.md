@@ -89,7 +89,9 @@ Review shows the swarm name, both caps and the lane count together, with None fo
   `swarm_not_ready` with a list of missing requirements. Disabled access returns 403
   `swarm_not_enabled`.
 - `GET /api/swarm-runs` returns `{ runs }` with up to 50 of the company's runs, newest first.
-  Each run includes `laneCount`. `GET /api/swarm-runs/{id}` returns `{ run }` with its agents
+  Each run includes `laneCount` and `mode` (`auto_book` or `recommend`). A run stored before
+  `mode` existed reads as `auto_book`. `POST /api/swarms/{id}/runs` does not take a mode; the
+  website starts `auto_book`. `GET /api/swarm-runs/{id}` returns `{ run }` with its agents
   in start order and `lanes`: one entry per snapshot lane, in position order. A lane entry
   has exactly `position`, `rateType`, `originPort`, `destinationPort`, `sailingDate`,
   `containerType`, `priority` and `allowBookingRequest`. The same detail includes `notes`
@@ -157,6 +159,45 @@ New definitions appear on the website. CSV format problems use the website parse
 Lane problems use the server’s save rules and messages, which can differ from the wizard’s.
 Each problem identifies its file row (header is row 1) or typed lane position.
 
-A run with booking enabled requires the current booking code and can request bookings
-within its caps without asking again. Only one swarm can run per company. Follow it
+`rateninja_start_swarm_run` takes `mode`: `auto_book` (the default) or `recommend`.
+`auto_book` is the booking run above. A run with booking enabled requires the current booking
+code and `bookings:write`, and can request bookings within its caps without asking again.
+`recommend` asks for the same lanes, then only searches. The stored snapshot records
+`mode` `recommend` and every lane with booking off: `allowBookingRequest` false, and the
+lane's price and slot fields cleared. The booking guard refuses `booking_not_allowed`
+whatever the master agent asks. The saved swarm is not changed. A cleared slot count is
+what a booking-off lane already stores, so a rate stays bookable when its own cap allows
+at least one slot.
+A recommend start needs `rates:read` only: no booking code, no `bookings:write`, no caps,
+and no price or slot fields. Booking fields a client sends on an inline definition are ignored.
+A saved swarm whose lanes allow booking can be run in `recommend`.
+
+Only one swarm can run per company. Follow it
 with `rateninja_get_swarm_run` and request cancellation with `rateninja_cancel_swarm_run`.
+An `auto_book` read has no `recommendations` field. A `recommend` read adds:
+
+- `recommendations`: one entry per lane that has at least one rate, sorted by priority
+  (`high`, `normal`, `low`) and then `lanePosition`. Each entry has `lanePosition`, `rateType`,
+  `originPort`, `containerType`, `priority`, the `destinationPort` and `sailingDate` the lane's
+  latest completed search used (the lane's own before a search has completed; a failed or
+  cancelled later attempt does not replace that search), `agentChoice`
+  (the `rateId` that search chose, or null), and `rates` (at most five).
+- `rates` is read when the tool is called, through `searchLane`, for those searched values.
+  The matches are the customer's prices, sorted by price and then `rateId`. The first five
+  are kept. The agent's choice stays in the list: when it is a match outside those five it
+  takes the fifth place; when it is no longer a match it is inserted in price order with
+  `bookable` false and `stillAvailable` false, and it replaces the fifth when five matches
+  were already kept. Each rate has `rateId`, `carrier`, `ownerCompanyName`, `price`,
+  `rateEffectiveDate`, `rateExpirationDate`, `maxSlotsAllowed`, `bookable` and `recommended`.
+  `recommended` is true only for the agent's choice, and that entry also has `reason`, the
+  search agent's report. A lane whose agent chose nothing still lists its rates, none recommended.
+- `noRate`: the lanes with no rate at all, in the same order, with `search` set to the run's
+  search words (`No rate`, `Waiting`, `Not searched`, `Failed` or `Cancelled`).
+- `ratesReadAt.at` is the time of this call. `ratesReadAt.note` says the agent's choice is
+  from the run and the other rates are current, so they can differ from what the agent saw.
+- `final` is false while the run is `running` and true after any ending state.
+- `nextStep` tells the client to show each lane's rates with the recommended one marked and,
+  for each rate the user chooses, to call `rateninja_create_booking_request` with that
+  `rateId`, the container size, the slots the user gives and the booking code.
+
+The website shows a recommend run as a run with booking off. The run page is unchanged.
