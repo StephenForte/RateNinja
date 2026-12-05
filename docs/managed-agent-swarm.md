@@ -115,7 +115,7 @@ Review shows the swarm name, both caps and the lane count together, with None fo
 - Provisional limits are 40 master turns, 6 turns per sub-agent, 15 minutes per run, five
   concurrent searches and one booking agent at a time.
 
-A lane's sailing date is the earliest day to ship. The search takes the next sailing on or after it. A lane with no sailing listed ends "No rate". The search report names the departure.
+A lane's sailing date is the earliest day to ship. The search takes the next sailing on or after it. A run that may book also books that rate without needing flex days. A lane with no sailing listed ends "No rate". The search report names the departure.
 
 ## Running a swarm
 
