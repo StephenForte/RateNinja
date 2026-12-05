@@ -2126,6 +2126,10 @@ any scope the client was not allowed.
   the date, 3 of 3 booked. `prompts/swarm-master.md` gains: "A lane's sailing date is the earliest day the customer can ship. A rate
   reported by the lane's search agent is eligible when its sailing departs on or after that date; a later sailing is not a reason to
   skip the lane, and it needs no date flex." With it, 5 of 5 runs booked. The server's booking checks are unchanged.
+- **Operator, 2026-12-05: the next sailing should leave within about a week of the lane date** (industry practice: a quote for a
+  Sunday may sail three days later). Recorded as the rule; not enforced in code. Measured on production run `31c8e5fe` (25 lanes):
+  every sailing left 0 to 2 days after the ship date, so a 7-day limit changes 0 of 25 lanes. Build the limit (the server offers only
+  sailings within 7 days of the lane date; a lane with none ends "No rate") when a run shows a longer wait. No task numbered.
 
 ### D-089 — The run summary states the server's spend and slots (2026-12-05; R1-91)
 
