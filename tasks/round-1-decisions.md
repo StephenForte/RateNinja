@@ -2066,6 +2066,9 @@ any scope the client was not allowed.
   the engine's own guard (`booking_not_allowed`) refuses any booking whatever the master agent
   asks. It needs no caps, no booking code and no `bookings:write`. A saved swarm whose lanes
   allow booking can be run in `recommend`; the saved swarm is not changed.
+  A new definition started in `recommend` is saved with booking off on every lane and no
+  caps (`definition` in `lib/mcp-swarm.js`), so the save rule that asks for caps when a lane
+  can book does not apply to it.
 - **`rateninja_get_swarm_run` gains `recommendations`** on a `recommend` run: one entry per
   lane, each with up to five rates and the search agent's choice marked (operator, 2026-12-04:
   about five rates per lane with the agent's recommendation indicated; this replaces the
