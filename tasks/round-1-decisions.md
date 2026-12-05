@@ -2126,3 +2126,24 @@ any scope the client was not allowed.
   the date, 3 of 3 booked. `prompts/swarm-master.md` gains: "A lane's sailing date is the earliest day the customer can ship. A rate
   reported by the lane's search agent is eligible when its sailing departs on or after that date; a later sailing is not a reason to
   skip the lane, and it needs no date flex." With it, 5 of 5 runs booked. The server's booking checks are unchanged.
+
+### D-089 — The run summary states the server's spend and slots (2026-12-05; R1-91)
+
+- **Found (2026-12-05, run `31c8e5fe`, 25 lanes from a chat client):** the server booked 20
+  lanes, 61 slots, spend 718,826. The master agent's summary said "about 262k if each is a
+  total. If they are per slot, the total is higher". The server's figures and caps were right;
+  only the summary text was wrong.
+- **Cause:** a booking result gives the master `price` and `slots` with no unit and no run
+  total. The totals exist in `read_state`, which the master did not call.
+- **Reproduced by the planner** with the real engine on main `5badd24` against
+  `claude-sonnet-5-5` (six booking lanes, 15 slots, server spend 30,495): 3 of 3 summaries hedge
+  or omit the spend.
+- **Rule:** the value `spawn_booking` returns to the master also carries `bookingTotal`
+  (price × slots, only when a request was created), `spendBooked` and `slotsBooked` (the run's
+  totals after that attempt). `prompts/swarm-master.md` gains, after "The server decides whether
+  to book and computes the price and slots.": "Each booking result gives the price per slot, the
+  slots, the booking total, and the run's spend and slots booked so far. In the summary, state
+  the run's spend and slots from the last of those server figures. Do not estimate or recompute
+  them."
+- **Measured with the change:** 5 of 5 summaries state 30,495 and 15 slots.
+- **Unchanged:** booking checks, caps, what is stored, the run read by a client.
