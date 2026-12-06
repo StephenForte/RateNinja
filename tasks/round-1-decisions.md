@@ -2151,3 +2151,38 @@ any scope the client was not allowed.
   them."
 - **Measured with the change:** 5 of 5 summaries state 30,495 and 15 slots.
 - **Unchanged:** booking checks, caps, what is stored, the run read by a client.
+
+### D-090 — Swarm demo: `?agentswarm` login and a one-click 25-lane wizard (2026-12-05; R1-92)
+
+- **Asked (operator, 2026-12-05):** demo the premium swarm wizard and a run to stakeholders on
+  fake accounts. A login on the main page with `agentswarm` in the query string lands only on a
+  slightly changed swarm screen. A user without swarm access ignores the flag and lands where a
+  normal login lands. On Step 2 of 5 a button builds the 25 lanes the admin CLI builds
+  (option 14), shows progress, fills the caps, the lanes and their slots, and jumps to Step 5.
+  The demo screen gets more polished styling.
+- **Entry:** the flag is the presence of the `agentswarm` query key, any value or none, on `/`
+  or `/login`. It survives the redirect to `/login` and the sign-in (password and 2FA), and an
+  already signed-in visit. Destination: route `/swarm/demo`. The flag never widens `next`
+  (the OAuth `next` rule is unchanged; an OAuth `next` wins).
+- **Access:** the demo route shows only for a customer whose company has swarm enabled
+  (`GET /api/swarm/access` → `enabled: true`). Anyone else (no swarm, system admin, signed out
+  after login) goes to `/rates`, the normal landing page, with no error. Visiting `/swarm/demo`
+  directly follows the same rule.
+- **"Only":** the demo screen shows the swarm list, wizard and run views without the app menu
+  and other sections. Logout stays. Planner assumption.
+- **Lane builder:** the same server builder as the CLI, `buildLaneSample` in
+  `lib/swarm-lane-samples.js`, for the signed-in user only, through one new session read
+  (`GET /api/swarm/demo/lane-sample`), refused unless swarm access is enabled. No seed or user
+  parameter. The wizard loads the returned CSV through the same parse and lane checks as a CSV
+  upload, sets the total spend and slots caps to the builder's `suggested` values, and lands on
+  Step 5 only if Steps 2 to 4 validate; otherwise it stops on the failing step with its message.
+  A builder refusal (for example too few lanes) shows its message on Step 2.
+- **Progress:** staged messages with a bar, at least about two seconds on screen even though
+  the build takes about 345 ms (R1-76 measure), so stakeholders see it. Planner assumption.
+- **Save and run are real:** Step 5 saves and runs as today (real swarm rows, real bookings on
+  the demo account, model spend about $0.45 per 25-lane run per R1-69).
+- **Styling:** scoped to the demo screen (a demo class on its root). The normal `/swarm` page,
+  the normal wizard and the rest of the app look and behave exactly as before.
+- **Unchanged:** the normal wizard, CSV upload, caps and booking rules, the admin lane-sample
+  API and CLI option 14, OAuth `next` handling, schema.
+
