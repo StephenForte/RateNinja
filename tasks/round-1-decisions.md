@@ -2169,7 +2169,7 @@ any scope the client was not allowed.
   after login) goes to `/rates`, the normal landing page, with no error. Visiting `/swarm/demo`
   directly follows the same rule.
 - **"Only":** the demo screen shows the swarm list, wizard and run views without the app menu
-  and other sections. Logout stays. Planner assumption.
+  and other sections. Logout stays. Confirmed by the operator 2026-12-05.
 - **Lane builder:** the same server builder as the CLI, `buildLaneSample` in
   `lib/swarm-lane-samples.js`, for the signed-in user only, through one new session read
   (`GET /api/swarm/demo/lane-sample`), refused unless swarm access is enabled. No seed or user
@@ -2178,11 +2178,12 @@ any scope the client was not allowed.
   Step 5 only if Steps 2 to 4 validate; otherwise it stops on the failing step with its message.
   A builder refusal (for example too few lanes) shows its message on Step 2.
 - **Progress:** staged messages with a bar, at least about two seconds on screen even though
-  the build takes about 345 ms (R1-76 measure), so stakeholders see it. Planner assumption.
+  the build takes about 345 ms (R1-76 measure), so stakeholders see it. Confirmed by the operator 2026-12-05.
 - **Save and run are real:** Step 5 saves and runs as today (real swarm rows, real bookings on
   the demo account, model spend about $0.45 per 25-lane run per R1-69).
 - **Styling:** scoped to the demo screen (a demo class on its root). The normal `/swarm` page,
-  the normal wizard and the rest of the app look and behave exactly as before.
+  the normal wizard and the rest of the app look and behave exactly as before. Confirmed by the
+  operator 2026-12-05 ("Yes, as written" to all three assumptions).
 - **Unchanged:** the normal wizard, CSV upload, caps and booking rules, the admin lane-sample
   API and CLI option 14, OAuth `next` handling, schema.
 
