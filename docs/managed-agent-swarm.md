@@ -204,3 +204,11 @@ An `auto_book` read has no `recommendations` field. A `recommend` read adds:
   `rateId`, the container size, the slots the user gives and the booking code.
 
 The website shows a recommend run as a run with booking off. The run page is unchanged.
+
+## Stakeholder demo
+
+Open `/?agentswarm` or `/login?agentswarm`. The key may be empty or any value; the value is ignored and is never copied into a redirect. After a password sign-in, including the authenticator step, and when someone who is already signed in opens that login link, an enabled customer lands on `/swarm/demo`. An OAuth `next` still wins. The screen is the customer swarm list, wizard, and run monitoring, without the app menu. Logout stays.
+
+The link does not grant access. A system admin, a company with Managed Agent Swarm turned off, or a failed access check is sent to `/rates` with no error. The same rule applies to a direct visit to `/swarm/demo`.
+
+On step 2, **Build 25 demo lanes** calls `GET /api/swarm/demo/lane-sample` for the signed-in user only. The route returns 403 unless that company has Managed Agent Swarm enabled, and it ignores any user id or seed on the query. It fills the wizard from that user's live rates: 25 lanes, the suggested total spend cap, and the suggested total slots cap. Save and Save and run are the normal wizard actions. Save stores a real swarm, and Save and run starts a real run.

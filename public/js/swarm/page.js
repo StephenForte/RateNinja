@@ -42,6 +42,11 @@ function updatedCell(value) {
 }
 
 export async function mount(container, context = {}) {
+    if (context.demo === true) return mountDemo(container, context);
+    return mountPage(container, context);
+}
+
+async function mountPage(container, context = {}) {
     stop?.();
     let active = true;
     const stops = [];
@@ -78,7 +83,7 @@ export async function mount(container, context = {}) {
     }
 }
 
-async function renderCustomer(view, pageError, status, isActive, stops) {
+async function renderCustomer(view, pageError, status, isActive, stops, demo = false) {
     const [list, options] = await Promise.all([
         read('/api/swarms'),
         read('/api/managed-agents/options')
@@ -106,6 +111,9 @@ async function renderCustomer(view, pageError, status, isActive, stops) {
     const newButton = button('New swarm', () => showWizard(null), 'agent-button agent-primary');
     bar.append(newButton);
     swarmSection.append(listHost);
+    if (demo === true) {
+        view.append(paragraph('swarm-demo-lead', 'Build a 25-lane swarm from your live rates, then save it or run it for real.'));
+    }
     view.append(bar, swarmSection, refusal, runsHost, wizardHost);
     let wizardOpen = false;
     let runOpen = false;
@@ -170,6 +178,7 @@ async function renderCustomer(view, pageError, status, isActive, stops) {
         openWizard(wizardHost, {
             options,
             swarm,
+            demo: demo === true,
             onCancel: showList,
             async onDone(saved, outcome) {
                 if (!isActive()) return;
@@ -272,6 +281,44 @@ async function renderCustomer(view, pageError, status, isActive, stops) {
     await monitor.load();
     if (!isActive()) return;
     renderList();
+}
+
+async function mountDemo(container, context) {
+    stop?.();
+    let active = true;
+    const stops = [];
+    stop = () => {
+        active = false;
+        while (stops.length) stops.pop()();
+    };
+    const permissions = context.permissions || {};
+    if (permissions.systemAdmin === true) return { unavailable: true };
+    let access;
+    try {
+        access = await read('/api/swarm/access');
+    } catch {
+        if (!active) return;
+        return { unavailable: true };
+    }
+    if (!active) return;
+    if (!access || access.enabled !== true) return { unavailable: true };
+
+    container.className = 'managed-agents swarm-page swarm-demo';
+    const status = paragraph('agent-hint', 'Loading…');
+    status.setAttribute('role', 'status');
+    const pageError = errorBox();
+    pageError.box.setAttribute('role', 'alert');
+    const view = document.createElement('div');
+    view.className = 'swarm-view';
+    container.append(heading('Managed Agent Swarm (Premium)'), status, pageError.box, view);
+    try {
+        status.textContent = '';
+        await renderCustomer(view, pageError, status, () => active, stops, true);
+    } catch (error) {
+        if (!active) return;
+        status.textContent = '';
+        pageError.show(error.message || 'Could not load Managed Agent Swarm.');
+    }
 }
 
 export function unmount() {

@@ -22,7 +22,11 @@ function safeOauthNext(value) {
 }
 
 function nextTarget() {
-    return safeOauthNext(new URLSearchParams(location.search).get('next')) || '/';
+    const params = new URLSearchParams(location.search);
+    const oauth = safeOauthNext(params.get('next'));
+    if (oauth) return oauth;
+    if (params.has('agentswarm')) return '/swarm/demo';
+    return '/';
 }
 
 function showError(message) {
