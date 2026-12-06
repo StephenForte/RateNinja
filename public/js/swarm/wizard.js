@@ -1,6 +1,6 @@
 import { fieldLabel, paragraph, textCell } from '../dom.js';
 import { formatDollars } from '../money.js';
-import { write } from './client.js';
+import { read, write } from './client.js';
 import {
     CSV_BYTE_LIMIT, CSV_MESSAGES, DATE_FORMAT_MESSAGE, laneFromRecord, parseLaneCsv, problemLines, templateCsv
 } from './lane-csv.js';
@@ -74,7 +74,7 @@ function emptyState() {
     return { id: '', name: '', instructions: '', totalSpendCap: '', totalSlotsCap: '', lanes: [] };
 }
 
-export function openWizard(host, { options, swarm, onDone, onCancel }) {
+export function openWizard(host, { options, swarm, onDone, onCancel, demo = false }) {
     const canBook = options.canRequestBooking === true;
     const maxSlots = Number.isInteger(options.maxBookingSlots) ? options.maxBookingSlots : 10;
     const state = swarm ? copySwarm(swarm, canBook) : emptyState();
@@ -204,7 +204,24 @@ export function openWizard(host, { options, swarm, onDone, onCancel }) {
     const actions = document.createElement('div');
     actions.className = 'agent-actions swarm-actions';
     actions.append(back, saveAndRun, forward, cancel);
-    root.append(title, stepLabel, panels[1], panels[2], panels[3], panels[4], panels[5], actions);
+    let stepList = null;
+    if (demo === true) {
+        stepList = document.createElement('ol');
+        stepList.className = 'swarm-demo-steps';
+        stepList.setAttribute('aria-label', 'Wizard steps');
+        for (const name of ['Name', 'Caps', 'Lanes', 'Policy', 'Review']) {
+            const item = document.createElement('li');
+            item.textContent = name;
+            stepList.append(item);
+        }
+    }
+    root.append(
+        title,
+        ...(stepList ? [stepList] : []),
+        stepLabel,
+        panels[1], panels[2], panels[3], panels[4], panels[5],
+        actions
+    );
     host.replaceChildren(root);
 
     function showError(which, message) {
@@ -662,6 +679,17 @@ export function openWizard(host, { options, swarm, onDone, onCancel }) {
         forward.textContent = step === 5 ? 'Save' : 'Next';
         saveAndRun.hidden = step !== 5;
         stepLabel.textContent = `Step ${step} of 5`;
+        paintSteps();
+    }
+
+    function paintSteps() {
+        if (!stepList) return;
+        [...stepList.children].forEach((item, index) => {
+            const number = index + 1;
+            item.className = number === step ? 'is-current' : number < step ? 'is-done' : '';
+            if (number === step) item.setAttribute('aria-current', 'step');
+            else if (typeof item.removeAttribute === 'function') item.removeAttribute('aria-current');
+        });
     }
 
     function renderReview() {
@@ -768,17 +796,49 @@ export function openWizard(host, { options, swarm, onDone, onCancel }) {
         showError(3, problemLines(messages).join('\n'));
     }
 
-    function replaceLanes(nextLanes) {
+    function replaceLanes(nextLanes, mode = {}) {
+        const advance = mode.advance !== false;
         state.lanes = nextLanes;
         for (const row of step3Rows) row.row.remove();
         step3Rows.length = 0;
         for (const lane of state.lanes) step3Rows.push(buildStep3Row(lane));
         refreshLanes();
         renderPolicy();
-        step = 4;
-        paint();
+        if (advance) {
+            step = 4;
+            paint();
+        }
         showError(3, '');
         showError(4, '');
+    }
+
+    function lanesFromCsvText(text) {
+        const parsed = parseLaneCsv(text);
+        if (!parsed.ok) return { problems: parsed.messages.slice() };
+        const problems = [];
+        const nextLanes = [];
+        for (const record of parsed.records) {
+            const built = laneFromRecord(record, options);
+            const rowProblems = built.messages.slice();
+            if (built.lane && !built.messages.includes(DATE_FORMAT_MESSAGE)) {
+                const identity = identityMessage(built.lane);
+                if (identity) rowProblems.push(identity);
+            }
+            if (rowProblems.length === 0) {
+                if (built.lane.allowBookingRequest === true && options.canRequestBooking !== true) {
+                    rowProblems.push(BOOKING_REASON);
+                }
+                const policy = policyMessage(built.lane);
+                if (policy) rowProblems.push(policy);
+            }
+            if (rowProblems.length) {
+                for (const message of rowProblems) problems.push(`Row ${record.rowNumber}: ${message}`);
+            } else {
+                nextLanes.push(built.lane);
+            }
+        }
+        if (problems.length) return { problems };
+        return { lanes: nextLanes };
     }
 
     function downloadTemplate() {
@@ -814,39 +874,13 @@ export function openWizard(host, { options, swarm, onDone, onCancel }) {
             showError(3, CSV_MESSAGES.read);
             return;
         }
-        const parsed = parseLaneCsv(text);
-        if (!parsed.ok) {
-            showCsvProblems(parsed.messages);
-            return;
-        }
-        const problems = [];
-        const nextLanes = [];
-        for (const record of parsed.records) {
-            const built = laneFromRecord(record, options);
-            const rowProblems = built.messages.slice();
-            if (built.lane && !built.messages.includes(DATE_FORMAT_MESSAGE)) {
-                const identity = identityMessage(built.lane);
-                if (identity) rowProblems.push(identity);
-            }
-            if (rowProblems.length === 0) {
-                if (built.lane.allowBookingRequest === true && options.canRequestBooking !== true) {
-                    rowProblems.push(BOOKING_REASON);
-                }
-                const policy = policyMessage(built.lane);
-                if (policy) rowProblems.push(policy);
-            }
-            if (rowProblems.length) {
-                for (const message of rowProblems) problems.push(`Row ${record.rowNumber}: ${message}`);
-            } else {
-                nextLanes.push(built.lane);
-            }
-        }
-        if (problems.length) {
-            showCsvProblems(problems);
+        const loaded = lanesFromCsvText(text);
+        if (loaded.problems) {
+            showCsvProblems(loaded.problems);
             return;
         }
         if (step3Rows.length > 0 && window.confirm(CSV_MESSAGES.confirm) !== true) return;
-        replaceLanes(nextLanes);
+        replaceLanes(loaded.lanes);
     });
 
     forward.addEventListener('click', () => {
@@ -858,6 +892,158 @@ export function openWizard(host, { options, swarm, onDone, onCancel }) {
         if (saveAndRun.disabled || forward.disabled) return;
         return save(true);
     });
+
+    const DEMO_BUILD_MS = 2000;
+    const DEMO_STAGES = [
+        { at: 0, label: 'Finding rate windows…', percent: 18 },
+        { at: 700, label: 'Building lanes…', percent: 52 },
+        { at: 1400, label: 'Setting caps and slots…', percent: 84 }
+    ];
+    let buildDemo = null;
+    let demoProgress = null;
+    let demoProgressText = null;
+    let demoProgressBar = null;
+    let demoProgressFill = null;
+    if (demo === true) {
+        buildDemo = button('Build 25 demo lanes', () => buildDemoLanes(), 'agent-button agent-primary swarm-demo-build');
+        demoProgress = document.createElement('div');
+        demoProgress.className = 'swarm-demo-progress';
+        demoProgress.hidden = true;
+        demoProgressText = paragraph('swarm-demo-progress-text', '');
+        demoProgressText.setAttribute('role', 'status');
+        demoProgressText.setAttribute('aria-live', 'polite');
+        demoProgressBar = document.createElement('div');
+        demoProgressBar.className = 'swarm-demo-progress-bar';
+        demoProgressBar.setAttribute('role', 'progressbar');
+        demoProgressBar.setAttribute('aria-valuemin', '0');
+        demoProgressBar.setAttribute('aria-valuemax', '100');
+        demoProgressBar.setAttribute('aria-valuenow', '0');
+        demoProgressFill = document.createElement('div');
+        demoProgressFill.className = 'swarm-demo-progress-fill';
+        demoProgressBar.append(demoProgressFill);
+        demoProgress.append(demoProgressText, demoProgressBar);
+        const demoActions = document.createElement('div');
+        demoActions.className = 'swarm-demo-actions';
+        demoActions.append(buildDemo, demoProgress);
+        step2Fields.append(demoActions);
+    }
+
+    function setDemoBusy(busy) {
+        if (buildDemo) buildDemo.disabled = busy;
+        spendInput.disabled = busy;
+        slotsInput.disabled = busy;
+        back.disabled = busy;
+        forward.disabled = busy;
+        cancel.disabled = busy;
+        saveAndRun.disabled = busy;
+    }
+
+    function paintDemoStage(started) {
+        if (!demoProgress) return;
+        const elapsed = Date.now() - started;
+        let current = DEMO_STAGES[0];
+        for (const stage of DEMO_STAGES) {
+            if (elapsed >= stage.at) current = stage;
+        }
+        demoProgressText.textContent = current.label;
+        demoProgressBar.setAttribute('aria-valuenow', String(current.percent));
+        demoProgressBar.setAttribute('aria-valuetext', current.label);
+        demoProgressFill.setAttribute('style', `width: ${current.percent}%`);
+    }
+
+    function finishDemoBuild() {
+        setDemoBusy(false);
+        if (demoProgress) demoProgress.hidden = true;
+    }
+
+    function applyDemoSample(payload) {
+        const suggested = payload && payload.suggested;
+        const csv = payload && typeof payload.csv === 'string' ? payload.csv : '';
+        if (!suggested || !csv) {
+            showError(2, 'Could not build demo lanes.');
+            step = 2;
+            paint();
+            finishDemoBuild();
+            return;
+        }
+        const loaded = lanesFromCsvText(csv);
+        if (loaded.problems) {
+            showCsvProblems(loaded.problems);
+            step = 3;
+            paint();
+            finishDemoBuild();
+            return;
+        }
+        spendInput.value = suggested.totalSpendCap == null ? '' : String(suggested.totalSpendCap);
+        slotsInput.value = suggested.totalSlotsCap == null ? '' : String(suggested.totalSlotsCap);
+        state.totalSpendCap = spendInput.value;
+        state.totalSlotsCap = slotsInput.value;
+        replaceLanes(loaded.lanes, { advance: false });
+        if (!validate(2)) {
+            step = 2;
+            paint();
+            finishDemoBuild();
+            return;
+        }
+        const cap = capProblem();
+        if (cap) {
+            showError(2, cap);
+            step = 2;
+            paint();
+            finishDemoBuild();
+            return;
+        }
+        if (!validate(3)) {
+            step = 3;
+            paint();
+            finishDemoBuild();
+            return;
+        }
+        if (!validate(4)) {
+            step = 4;
+            paint();
+            finishDemoBuild();
+            return;
+        }
+        renderReview();
+        step = 5;
+        paint();
+        finishDemoBuild();
+    }
+
+    async function buildDemoLanes() {
+        if (!buildDemo || buildDemo.disabled) return;
+        if (root.isConnected === false) return;
+        if (step3Rows.length > 0 && window.confirm(CSV_MESSAGES.confirm) !== true) return;
+        setDemoBusy(true);
+        demoProgress.hidden = false;
+        const started = Date.now();
+        paintDemoStage(started);
+        const timer = setInterval(() => paintDemoStage(started), 200);
+        try {
+            const payload = await read('/api/swarm/demo/lane-sample');
+            const remaining = DEMO_BUILD_MS - (Date.now() - started);
+            if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+            clearInterval(timer);
+            if (root.isConnected === false) return;
+            demoProgressText.textContent = 'Setting caps and slots…';
+            demoProgressFill.setAttribute('style', 'width: 100%');
+            demoProgressBar.setAttribute('aria-valuenow', '100');
+            demoProgressBar.setAttribute('aria-valuetext', 'Setting caps and slots…');
+            applyDemoSample(payload);
+        } catch (error) {
+            const remaining = DEMO_BUILD_MS - (Date.now() - started);
+            if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+            clearInterval(timer);
+            if (root.isConnected === false) return;
+            showError(2, error.message || 'Could not build demo lanes.');
+            step = 2;
+            paint();
+            finishDemoBuild();
+        } finally {
+            clearInterval(timer);
+        }
+    }
 
     for (const lane of state.lanes) step3Rows.push(buildStep3Row(lane));
     refreshLanes();

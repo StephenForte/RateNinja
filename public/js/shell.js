@@ -1,5 +1,6 @@
 import { clearCsrf, rememberCsrf, request, showLoginPage } from './api.js';
 import { adminSectionNeedsCompany, companyIndicator, contextFromPayload, permissionsFromUser } from './permissions.js';
+import { signedInDemoPath } from './demo-entry.js';
 import { oauthNextFromSearch } from './oauth-next.js';
 import { isClientRoute, resolveRoute } from './router.js';
 import { menuFor } from './menu.js';
@@ -52,6 +53,7 @@ export async function boot() {
             return;
         }
         if (followOauthNext()) return;
+        if (followSwarmDemo()) return;
         permissions = permissionsFromUser(user);
         if (permissions.systemAdmin && !(permissions.companyContext && permissions.companyContext.id)) {
             try {
@@ -90,6 +92,30 @@ function followOauthNext() {
     if (!next) return false;
     location.replace(next);
     return true;
+}
+
+function followSwarmDemo() {
+    const target = signedInDemoPath(location.pathname, location.search);
+    if (!target) return false;
+    location.replace(target);
+    return true;
+}
+
+export function swarmDemoFallback(outcome) {
+    if (outcome && outcome.unavailable === true) return '/rates';
+    return '';
+}
+
+function applyDemoChrome(on) {
+    const root = app();
+    if (root && root.classList) root.classList.toggle('swarm-demo', on === true);
+    const button = menuButton();
+    if (button) button.hidden = on === true;
+    if (on === true) {
+        setMenuOpen(false);
+        const tabs = document.getElementById('ratesTabs');
+        if (tabs) tabs.hidden = true;
+    }
 }
 
 function bindShell() {
@@ -344,6 +370,7 @@ async function renderRoute(options = {}) {
     }
     setMenuOpen(false);
     markCurrent(decision);
+    applyDemoChrome(decision.kind === 'section' && decision.section.demo === true);
     hideViews();
     if (decision.kind === 'not-found') {
         document.title = 'Rate Ninja | Not found';
@@ -381,14 +408,22 @@ async function renderRoute(options = {}) {
     if (generation !== renderGeneration) return;
     activeSection = decision.section.id;
     activeUnmount = module.unmount;
-    await module.mount(slot, {
+    const outcome = await module.mount(slot, {
         user,
         permissions,
+        demo: decision.section.demo === true,
         onSignedOut() {
             user = null;
             permissions = permissionsFromUser(null);
         }
     });
+    if (generation !== renderGeneration) return;
+    const fallback = swarmDemoFallback(outcome);
+    if (fallback) {
+        applyDemoChrome(false);
+        history.replaceState({}, '', fallback);
+        return renderRoute();
+    }
 }
 
 function markCurrent(decision) {

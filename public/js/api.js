@@ -1,4 +1,4 @@
-import { oauthNextFromSearch } from './oauth-next.js';
+import { loginLocation } from './demo-entry.js';
 
 let csrfToken = null;
 
@@ -11,8 +11,7 @@ export function clearCsrf() {
 }
 
 export function showLoginPage() {
-    const next = oauthNextFromSearch(location.search);
-    location.replace(next ? `/login?next=${encodeURIComponent(next)}` : '/login');
+    location.replace(loginLocation(location.pathname, location.search));
 }
 
 function reasonList(payload) {

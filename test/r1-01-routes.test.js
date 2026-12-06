@@ -196,7 +196,7 @@ describe('r1-01 routes and exact documents', { concurrency: 1 }, () => {
                     ['POST', '/api/managed-agents/runs', 'session']
                 ]);
             } else if (name === 'swarms') {
-                assert.equal(mod.routes.length, 6);
+                assert.equal(mod.routes.length, 7);
                 assert.ok(mod.routes.every(route => route.access === 'session'));
                 assert.deepEqual(mod.routes.map(route => [route.method, route.path || route.pattern.source]), [
                     ['GET', '/api/swarm/access'],
@@ -204,7 +204,8 @@ describe('r1-01 routes and exact documents', { concurrency: 1 }, () => {
                     ['POST', '/api/swarms'],
                     ['GET', '^\\/api\\/swarms\\/([^/]+)$'],
                     ['PUT', '^\\/api\\/swarms\\/([^/]+)$'],
-                    ['DELETE', '^\\/api\\/swarms\\/([^/]+)$']
+                    ['DELETE', '^\\/api\\/swarms\\/([^/]+)$'],
+                    ['GET', '/api/swarm/demo/lane-sample']
                 ]);
             } else if (name === 'swarm-runs') {
                 assert.deepEqual(mod.routes.map(route => [route.method, route.path || route.pattern.source, route.access]), [
