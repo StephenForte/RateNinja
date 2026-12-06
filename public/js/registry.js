@@ -22,6 +22,17 @@ function allowOauthClients(permissions) {
     return permissions.legacy === true && permissions.companyAdmin === true;
 }
 
+export const swarmDemoSection = {
+    area: 'rates',
+    id: 'swarm-demo',
+    label: 'Managed Agent Swarm',
+    group: 'Rates',
+    path: '/swarm/demo',
+    demo: true,
+    allow: signedIn,
+    load: () => import('./swarm/page.js')
+};
+
 export const sections = [
     {
         area: 'rates',

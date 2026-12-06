@@ -1,4 +1,4 @@
-import { sections } from './registry.js';
+import { sections, swarmDemoSection } from './registry.js';
 
 function stripTrailingSlash(pathname) {
     if (typeof pathname !== 'string' || pathname.length <= 1) return pathname || '/';
@@ -7,6 +7,7 @@ function stripTrailingSlash(pathname) {
 
 export function isClientRoute(pathname) {
     const path = stripTrailingSlash(pathname);
+    if (path === swarmDemoSection.path) return true;
     if (path === '/' || path === '/index.html' || path === '/rates' || path === '/agents' || path === '/swarm' || path === '/profile') return true;
     return /^\/profile\/[A-Za-z0-9-]+$/.test(path) || /^\/admin\/[A-Za-z0-9-]+$/.test(path);
 }
@@ -15,6 +16,10 @@ export function resolveRoute(pathname, permissions) {
     const path = stripTrailingSlash(pathname);
     if (path === '/' || path === '/index.html') return { kind: 'redirect', path: '/rates' };
     if (path === '/profile') return { kind: 'redirect', path: '/profile/account' };
+    if (path === swarmDemoSection.path) {
+        if (!swarmDemoSection.allow(permissions)) return { kind: 'access-denied', section: swarmDemoSection };
+        return { kind: 'section', section: swarmDemoSection };
+    }
     const rateSections = { '/rates': 'rates', '/agents': 'managed-agents', '/swarm': 'agent-swarm' };
     if (rateSections[path]) {
         const section = sections.find(item => item.id === rateSections[path]);
