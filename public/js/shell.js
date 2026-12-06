@@ -421,6 +421,7 @@ async function renderRoute(options = {}) {
     const fallback = swarmDemoFallback(outcome);
     if (fallback) {
         applyDemoChrome(false);
+        clearSection();
         history.replaceState({}, '', fallback);
         return renderRoute();
     }

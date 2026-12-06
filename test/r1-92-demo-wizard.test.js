@@ -119,11 +119,6 @@ function buttonText(root, text) {
     return walk(root).some(node => node.tag === 'button' && node.textContent === text);
 }
 
-async function settle(pending) {
-    for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
-    pending.catch(() => {});
-}
-
 describe('R1-92 demo wizard', { concurrency: false }, () => {
     test('refuses the demo screen for an admin, a disabled company, and a failed access read', async t => {
         const adminUi = await mountDemo(t, {
@@ -170,7 +165,6 @@ describe('R1-92 demo wizard', { concurrency: false }, () => {
     });
 
     test('builds 25 lanes, lands on step 5, and saves the normal wizard body', async t => {
-        t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
         const csv = sampleCsv();
         const writes = [];
         const ui = await mountDemo(t, {
@@ -193,8 +187,6 @@ describe('R1-92 demo wizard', { concurrency: false }, () => {
         assert.match(progressText.textContent, /Finding rate windows/);
         assert.equal(ui.calls.filter(call => call.path === '/api/swarm/demo/lane-sample').length, 1);
         ui.plan.release();
-        await settle(pending);
-        t.mock.timers.tick(2100);
         await pending;
         assert.equal(ui.calls.filter(call => call.path === '/api/swarm/demo/lane-sample').length, 1);
         assert.equal(visibleStep(ui.container), 'swarm-step swarm-step-5');
@@ -241,7 +233,6 @@ describe('R1-92 demo wizard', { concurrency: false }, () => {
     });
 
     test('stays on step 2 when the builder refuses and re-enables the controls', async t => {
-        t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
         const message = 'Found 24 lanes with a matching customer price; 25 are required.';
         const ui = await mountDemo(t, {
             respond: enabledRespond(),
@@ -251,8 +242,6 @@ describe('R1-92 demo wizard', { concurrency: false }, () => {
         const pending = click(ui.container, 'Build 25 demo lanes');
         const progress = walk(ui.container).find(node => node.className === 'swarm-demo-progress');
         assert.equal(progress.hidden, false);
-        await settle(pending);
-        t.mock.timers.tick(2100);
         await pending;
         assert.equal(visibleStep(ui.container), 'swarm-step swarm-step-2');
         const error = walk(ui.container).find(node => node.className === 'swarm-step-error' && !hiddenDeep(node));
@@ -265,7 +254,6 @@ describe('R1-92 demo wizard', { concurrency: false }, () => {
     });
 
     test('stops on the step whose lanes fail validation', async t => {
-        t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
         const bad = `${HEADER.join(',')}\nPort,SHA,NOWHERE,2026-11-22,40HC,normal,no,0,no,,,,\n`;
         const ui = await mountDemo(t, {
             respond: enabledRespond(),
@@ -273,8 +261,6 @@ describe('R1-92 demo wizard', { concurrency: false }, () => {
         });
         await openStep2(ui.container);
         const pending = click(ui.container, 'Build 25 demo lanes');
-        await settle(pending);
-        t.mock.timers.tick(2100);
         await pending;
         assert.equal(visibleStep(ui.container), 'swarm-step swarm-step-3');
         const error = walk(ui.container).find(node => node.className === 'swarm-step-error' && !hiddenDeep(node));

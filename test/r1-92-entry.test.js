@@ -223,7 +223,7 @@ describe('R1-92 demo entry', { concurrency: false }, () => {
         const shell = fs.readFileSync(path.join(__dirname, '../public/js/shell.js'), 'utf8');
         assert.match(shell, /if \(followSwarmDemo\(\)\) return;/);
         assert.match(shell, /const fallback = swarmDemoFallback\(outcome\);/);
-        assert.match(shell, /history\.replaceState\(\{\}, '', fallback\);/);
+        assert.match(shell, /clearSection\(\);\s*history\.replaceState\(\{\}, '', fallback\);/);
         const { swarmDemoFallback } = await import('../public/js/shell.js');
         assert.equal(swarmDemoFallback({ unavailable: true }), '/rates');
         assert.equal(swarmDemoFallback(undefined), '');
