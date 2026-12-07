@@ -346,6 +346,78 @@ describe('R1-93 demo booking requests', { concurrency: false }, () => {
         notes.stopBookingNotifications();
     });
 
+    test('closing focuses the replacement link when a running run has repainted the opener', async t => {
+        const dom = installDemoDocument(t);
+        global.fetch = async (resource, init) => {
+            const method = String(init?.method || 'GET').toUpperCase();
+            const resourcePath = String(resource);
+            if (resourcePath === '/api/booking-requests' && method === 'GET') return json(requestsPayload);
+            if (resourcePath === '/api/booking-requests/read') return json({});
+            if (resourcePath === '/api/booking-requests/unread') return json({ unread: 0 });
+            return json({});
+        };
+        const { openDemoBookings, closeDemoBookings } = await import('../public/js/swarm/demo-bookings.js');
+        const opener = document.createElement('a');
+        opener.setAttribute('data-demo-booking', 'lane');
+        opener.href = BOOKING;
+        opener.setAttribute('href', BOOKING);
+        opener.textContent = 'Booking requests';
+        dom.app.append(opener);
+        const opening = openDemoBookings(opener);
+        await waitFor(() => panels(dom.app).length === 1);
+        opener.remove();
+        const replacement = document.createElement('a');
+        replacement.setAttribute('data-demo-booking', 'lane');
+        replacement.href = BOOKING;
+        replacement.setAttribute('href', BOOKING);
+        replacement.textContent = 'Booking requests';
+        dom.app.append(replacement);
+        closeDemoBookings();
+        assert.equal(document.activeElement, replacement);
+        assert.equal(panels(dom.app).length, 0);
+        await opening;
+    });
+
+    test('a response from a closed panel does not overwrite the list opened after it', async t => {
+        const dom = installDemoDocument(t);
+        const releases = [];
+        let round = 0;
+        global.fetch = async (resource, init) => {
+            const method = String(init?.method || 'GET').toUpperCase();
+            const resourcePath = String(resource);
+            if (resourcePath === '/api/booking-requests' && method === 'GET') {
+                round += 1;
+                const carrier = round === 1 ? 'Stale Carrier' : 'Fresh Carrier';
+                const body = { requests: [{ ...requestsPayload.requests[0], carrier }] };
+                return new Promise(resolve => {
+                    releases.push(() => resolve(json(body)));
+                });
+            }
+            if (resourcePath === '/api/booking-requests/read') return json({});
+            if (resourcePath === '/api/booking-requests/unread') return json({ unread: 0 });
+            return json({});
+        };
+        const { openDemoBookings, closeDemoBookings } = await import('../public/js/swarm/demo-bookings.js');
+        const opener = document.createElement('button');
+        opener.type = 'button';
+        opener.textContent = 'Booking requests';
+        dom.app.append(opener);
+        const first = openDemoBookings(opener);
+        await waitFor(() => releases.length === 1);
+        closeDemoBookings();
+        const second = openDemoBookings(opener);
+        await waitFor(() => releases.length === 2);
+        releases[0]();
+        await first;
+        assert.equal(walk(dom.app).some(node => node.textContent === 'Stale Carrier'), false);
+        releases[1]();
+        await second;
+        await waitFor(() => walk(dom.app).some(node => node.textContent === 'Fresh Carrier'));
+        assert.equal(walk(dom.app).some(node => node.textContent === 'Stale Carrier'), false);
+        assert.equal(lists(dom.app).length, 1);
+        closeDemoBookings();
+    });
+
     test('scopes every new booking-panel selector under the demo class', () => {
         const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
         const marker = '.swarm-demo .swarm-demo-bookings {';

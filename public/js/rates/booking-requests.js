@@ -14,6 +14,7 @@ let sending = false;
 let listHost = null;
 let pageError = null;
 let explorerLinkTarget = '';
+let listGeneration = 0;
 
 function useExplorerTarget(link) {
     if (explorerLinkTarget !== '_blank') return;
@@ -415,16 +416,20 @@ function decisionButton(id, decision, label) {
 }
 
 async function reload() {
-    if (!listHost) return;
+    const generation = listGeneration;
+    const host = listHost;
+    if (!host || generation !== listGeneration) return;
     const payload = await request('/api/booking-requests');
-    if (!alive) return;
-    renderRequests(listHost, payload.requests || []);
+    if (!alive || generation !== listGeneration || host !== listHost) return;
+    renderRequests(host, payload.requests || []);
     await request('/api/booking-requests/read', { method: 'POST', body: JSON.stringify({}) });
+    if (!alive || generation !== listGeneration || host !== listHost) return;
     if (pageError) pageError.hide();
     refreshBookingNotifications();
 }
 
 export async function mount(container, options = {}) {
+    const generation = ++listGeneration;
     alive = true;
     explorerLinkTarget = options.explorerLinkTarget === '_blank' ? '_blank' : '';
     container.replaceChildren();
@@ -440,12 +445,13 @@ export async function mount(container, options = {}) {
     try {
         await reload();
     } catch (error) {
-        if (!alive) return;
+        if (!alive || generation !== listGeneration) return;
         pageError.show(error.message || 'Could not load booking requests.');
     }
 }
 
 export function unmount() {
+    listGeneration += 1;
     alive = false;
     listHost = null;
     pageError = null;

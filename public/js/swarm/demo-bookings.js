@@ -5,6 +5,39 @@ let opener = null;
 let closeButton = null;
 let onEscape = null;
 
+function attached(node) {
+    if (!node || typeof node.focus !== 'function') return false;
+    if (typeof node.isConnected === 'boolean') return node.isConnected;
+    return Boolean(node.parent || node.parentNode);
+}
+
+function focusRestored(restore) {
+    if (attached(restore)) {
+        restore.focus();
+        return;
+    }
+    if (restore && restore.id === 'bookingBell') {
+        const bell = document.getElementById('bookingBell');
+        if (attached(bell)) bell.focus();
+        return;
+    }
+    const place = restore && typeof restore.getAttribute === 'function'
+        ? restore.getAttribute('data-demo-booking')
+        : '';
+    const root = document.getElementById('app') || document.body;
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    let fallback = null;
+    for (const link of root.querySelectorAll('a[data-demo-booking]')) {
+        if (!attached(link)) continue;
+        if (place && link.getAttribute('data-demo-booking') === place) {
+            link.focus();
+            return;
+        }
+        if (!fallback) fallback = link;
+    }
+    if (fallback) fallback.focus();
+}
+
 function focusClose() {
     if (closeButton && typeof closeButton.focus === 'function') closeButton.focus();
 }
@@ -57,5 +90,5 @@ export function closeDemoBookings({ restoreFocus = true } = {}) {
     panel = null;
     opener = null;
     closeButton = null;
-    if (restoreFocus && restore) restore.focus();
+    if (restoreFocus && restore) focusRestored(restore);
 }

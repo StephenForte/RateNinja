@@ -32,10 +32,15 @@ function hiddenDeep(node) {
 }
 
 function matches(node, selector) {
-    if (selector === 'a') return node.tag === 'a';
-    const attr = /^\[([A-Za-z0-9-]+)="([^"]*)"\]$/.exec(selector);
-    if (attr) return node.getAttribute(attr[1]) === attr[2];
     if (selector.startsWith('.')) return hasClass(node, selector.slice(1));
+    const compound = /^([a-z]+)?\[([A-Za-z0-9-]+)(?:="([^"]*)")?\]$/.exec(selector);
+    if (compound) {
+        if (compound[1] && node.tag !== compound[1]) return false;
+        const value = node.getAttribute(compound[2]);
+        if (value == null) return false;
+        if (compound[3] !== undefined && value !== compound[3]) return false;
+        return true;
+    }
     return node.tag === selector;
 }
 

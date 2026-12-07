@@ -58,12 +58,13 @@ function laneText(agent) {
     return `${agent.lanePosition}, ${agent.originPort || ''} to ${agent.destinationPort || ''}, ${agent.sailingDate || ''}`;
 }
 
-function bookingRequestsLink(onBookingRequests) {
+function bookingRequestsLink(onBookingRequests, place) {
     const link = document.createElement('a');
     link.href = BOOKING_REQUESTS;
     link.setAttribute('href', BOOKING_REQUESTS);
     link.textContent = 'Booking requests';
     if (typeof onBookingRequests === 'function') {
+        if (place) link.setAttribute('data-demo-booking', place);
         link.addEventListener('click', event => {
             event.preventDefault();
             onBookingRequests(link);
@@ -76,7 +77,7 @@ function bookingCell(value, onBookingRequests) {
     const cell = document.createElement('td');
     if (value == null || value === '') return cell;
     cell.append(document.createTextNode(String(value)));
-    cell.append(document.createTextNode(' '), bookingRequestsLink(onBookingRequests));
+    cell.append(document.createTextNode(' '), bookingRequestsLink(onBookingRequests, 'agent'));
     return cell;
 }
 
@@ -285,7 +286,7 @@ function bookingLaneCell(label, onBookingRequests) {
     const cell = laneStatusCell(label.text, 'swarm-lane-booking', label.link);
     if (!label.link) return cell;
     cell.append(document.createTextNode(' '));
-    cell.append(bookingRequestsLink(onBookingRequests));
+    cell.append(bookingRequestsLink(onBookingRequests, 'lane'));
     return cell;
 }
 
