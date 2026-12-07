@@ -3618,8 +3618,7 @@ body {
 
 .swarm-demo #menuButton,
 .swarm-demo #appMenu,
-.swarm-demo #ratesTabs,
-.swarm-demo #bookingBell {
+.swarm-demo #ratesTabs {
     display: none;
 }
 
@@ -3773,4 +3772,40 @@ body {
     .swarm-demo .swarm-demo-progress-fill {
         transition: none;
     }
+}
+
+.swarm-demo #bookingBell {
+    color: #f8fafc;
+}
+
+.swarm-demo .swarm-demo-bookings {
+    align-items: flex-start;
+    background: rgba(16, 42, 67, 0.55);
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    overflow: auto;
+    padding: 28px 16px;
+    position: fixed;
+    z-index: 60;
+}
+
+.swarm-demo .swarm-demo-bookings-dialog {
+    background: #f8fafc;
+    border-radius: 16px;
+    box-shadow: 0 18px 50px rgba(16, 42, 67, 0.28);
+    color: #14213d;
+    max-width: 960px;
+    padding: 18px 18px 22px;
+    width: 100%;
+}
+
+.swarm-demo .swarm-demo-bookings-bar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 4px;
+}
+
+.swarm-demo .swarm-demo-bookings-close {
+    flex: none;
 }

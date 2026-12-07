@@ -2,6 +2,8 @@ import { errorBox, heading, paragraph, textCell } from '../dom.js';
 import { formatDollars } from '../money.js';
 import { renderSettings } from './admin.js';
 import { read, write } from './client.js';
+import { closeDemoBookings, openDemoBookings } from './demo-bookings.js';
+import { setDemoBookingOpener } from './demo-booking-opener.js';
 import { attachRuns } from './runs.js';
 import { formatWhen } from './time.js';
 import { openWizard } from './wizard.js';
@@ -129,7 +131,8 @@ async function renderCustomer(view, pageError, status, isActive, stops, demo = f
         onRunView(open) {
             runOpen = open === true;
             syncChrome();
-        }
+        },
+        ...(demo === true ? { onBookingRequests(control) { openDemoBookings(control); } } : {})
     });
     stops.push(() => monitor.stop());
     syncChrome();
@@ -289,6 +292,8 @@ async function mountDemo(container, context) {
     const stops = [];
     stop = () => {
         active = false;
+        setDemoBookingOpener(null);
+        closeDemoBookings({ restoreFocus: false });
         while (stops.length) stops.pop()();
     };
     const permissions = context.permissions || {};
@@ -303,6 +308,7 @@ async function mountDemo(container, context) {
     if (!active) return;
     if (!access || access.enabled !== true) return { unavailable: true };
 
+    setDemoBookingOpener(control => openDemoBookings(control));
     container.className = 'managed-agents swarm-page swarm-demo';
     const status = paragraph('agent-hint', 'Loading…');
     status.setAttribute('role', 'status');
