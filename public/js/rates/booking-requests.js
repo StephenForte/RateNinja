@@ -13,6 +13,15 @@ let dialogBound = false;
 let sending = false;
 let listHost = null;
 let pageError = null;
+let explorerLinkTarget = '';
+
+function useExplorerTarget(link) {
+    if (explorerLinkTarget !== '_blank') return;
+    link.target = '_blank';
+    link.setAttribute('target', '_blank');
+    link.rel = 'noopener noreferrer';
+    link.setAttribute('rel', 'noopener noreferrer');
+}
 
 function money(value) {
     const number = Number(value);
@@ -197,6 +206,7 @@ function receiptStatus(receipt) {
         link.href = receipt.explorerUrl;
         link.title = receipt.txHash;
         link.textContent = `${receipt.txHash.slice(0, 10)}…${receipt.txHash.slice(-6)}`;
+        useExplorerTarget(link);
         node.append(document.createTextNode(' '), link);
     }
     return node;
@@ -338,6 +348,7 @@ function renderReceiptDetails(panel, payload) {
     if (explorer) {
         txValue.href = explorer;
         txValue.setAttribute('rel', 'noopener noreferrer');
+        useExplorerTarget(txValue);
     }
     panel.append(verdict, fields, canonical, hashLabel, hashValue, txLabel, txValue);
 }
@@ -413,8 +424,9 @@ async function reload() {
     refreshBookingNotifications();
 }
 
-export async function mount(container) {
+export async function mount(container, options = {}) {
     alive = true;
+    explorerLinkTarget = options.explorerLinkTarget === '_blank' ? '_blank' : '';
     container.replaceChildren();
     pageError = errorBox();
     listHost = document.createElement('div');
@@ -437,5 +449,6 @@ export function unmount() {
     alive = false;
     listHost = null;
     pageError = null;
+    explorerLinkTarget = '';
     closeBookingDialog();
 }

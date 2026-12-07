@@ -212,3 +212,5 @@ Open `/?agentswarm` or `/login?agentswarm`. The key may be empty or any value; t
 The link does not grant access. A system admin, a company with Managed Agent Swarm turned off, or a failed access check is sent to `/rates` with no error. The same rule applies to a direct visit to `/swarm/demo`.
 
 On step 2, **Build 25 demo lanes** calls `GET /api/swarm/demo/lane-sample` for the signed-in user only. The route returns 403 unless that company has Managed Agent Swarm enabled, and it ignores any user id or seed on the query. It fills the wizard from that user's live rates: 25 lanes, the suggested total spend cap, and the suggested total slots cap. Save and Save and run are the normal wizard actions. Save stores a real swarm, and Save and run starts a real run.
+
+Booking requests opened from a run, or from the header bell, stay in a panel on this screen; the address remains `/swarm/demo`, and a receipt explorer link opens in a new tab.

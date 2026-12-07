@@ -1,6 +1,7 @@
 import { clearCsrf, rememberCsrf, request, showLoginPage } from './api.js';
 import { adminSectionNeedsCompany, companyIndicator, contextFromPayload, permissionsFromUser } from './permissions.js';
-import { signedInDemoPath } from './demo-entry.js';
+import { signedInDemoPath, SWARM_DEMO_PATH } from './demo-entry.js';
+import { notifyDemoBookingRequests } from './swarm/demo-booking-opener.js';
 import { oauthNextFromSearch } from './oauth-next.js';
 import { isClientRoute, resolveRoute } from './router.js';
 import { menuFor } from './menu.js';
@@ -106,6 +107,12 @@ export function swarmDemoFallback(outcome) {
     return '';
 }
 
+function onSwarmDemo() {
+    const path = typeof location.pathname === 'string' ? location.pathname : '';
+    const bare = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+    return bare === SWARM_DEMO_PATH;
+}
+
 function applyDemoChrome(on) {
     const root = app();
     if (root && root.classList) root.classList.toggle('swarm-demo', on === true);
@@ -190,9 +197,14 @@ function bindShell() {
     document.getElementById('deniedHome').addEventListener('click', () => navigate('/rates'));
     document.getElementById('companyContextSelect').addEventListener('change', selectCompany);
     document.getElementById('bookingBell').addEventListener('click', event => {
-        if (location.pathname !== '/profile/booking-requests') return;
+        if (location.pathname === '/profile/booking-requests') {
+            event.preventDefault();
+            renderRoute({ remount: true });
+            return;
+        }
+        if (!onSwarmDemo()) return;
         event.preventDefault();
-        renderRoute({ remount: true });
+        notifyDemoBookingRequests(event.currentTarget);
     });
 }
 

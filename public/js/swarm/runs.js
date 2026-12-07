@@ -13,7 +13,7 @@ function button(text, action, className = '') {
     return control;
 }
 
-export function attachRuns(host, { isActive, onNavigate, onChange, onRunView } = {}) {
+export function attachRuns(host, { isActive, onNavigate, onChange, onRunView, onBookingRequests } = {}) {
     let runs = [];
     let detail = null;
     let mode = 'list';
@@ -91,6 +91,7 @@ export function attachRuns(host, { isActive, onNavigate, onChange, onRunView } =
         const cancellable = detail && detail.status === 'running' && detail.cancelRequested !== true;
         renderRunDetail(detailBody, detail, {
             showSwarmName: true,
+            ...(typeof onBookingRequests === 'function' ? { onBookingRequests } : {}),
             ...(cancellable ? { onCancel: cancel } : {})
         });
     }

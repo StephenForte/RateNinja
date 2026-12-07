@@ -58,15 +58,25 @@ function laneText(agent) {
     return `${agent.lanePosition}, ${agent.originPort || ''} to ${agent.destinationPort || ''}, ${agent.sailingDate || ''}`;
 }
 
-function bookingCell(value) {
-    const cell = document.createElement('td');
-    if (value == null || value === '') return cell;
-    cell.append(document.createTextNode(String(value)));
+function bookingRequestsLink(onBookingRequests) {
     const link = document.createElement('a');
     link.href = BOOKING_REQUESTS;
     link.setAttribute('href', BOOKING_REQUESTS);
     link.textContent = 'Booking requests';
-    cell.append(document.createTextNode(' '), link);
+    if (typeof onBookingRequests === 'function') {
+        link.addEventListener('click', event => {
+            event.preventDefault();
+            onBookingRequests(link);
+        });
+    }
+    return link;
+}
+
+function bookingCell(value, onBookingRequests) {
+    const cell = document.createElement('td');
+    if (value == null || value === '') return cell;
+    cell.append(document.createTextNode(String(value)));
+    cell.append(document.createTextNode(' '), bookingRequestsLink(onBookingRequests));
     return cell;
 }
 
@@ -271,19 +281,15 @@ function masterNotes(run, time) {
     return block;
 }
 
-function bookingLaneCell(label) {
+function bookingLaneCell(label, onBookingRequests) {
     const cell = laneStatusCell(label.text, 'swarm-lane-booking', label.link);
     if (!label.link) return cell;
     cell.append(document.createTextNode(' '));
-    const link = document.createElement('a');
-    link.href = BOOKING_REQUESTS;
-    link.setAttribute('href', BOOKING_REQUESTS);
-    link.textContent = 'Booking requests';
-    cell.append(link);
+    cell.append(bookingRequestsLink(onBookingRequests));
     return cell;
 }
 
-function renderLaneTable(lanes, run) {
+function renderLaneTable(lanes, run, onBookingRequests) {
     const agents = Array.isArray(run.agents) ? run.agents : [];
     const title = heading(`Lane results (${lanes.length} lanes)`);
     title.className = 'swarm-lane-heading';
@@ -317,7 +323,7 @@ function renderLaneTable(lanes, run) {
             textCell(lane.priority || '', 'td'),
             laneStatusCell(searchLabel(search, run.status), 'swarm-lane-search'),
             textCell(price, 'td', 'swarm-lane-price'),
-            refusal ? refusedBookingCell(refusal) : bookingLaneCell(bookingLabel(lane, booking)),
+            refusal ? refusedBookingCell(refusal) : bookingLaneCell(bookingLabel(lane, booking), onBookingRequests),
             result
         );
         body.append(row);
@@ -363,7 +369,7 @@ export function renderRunTable(host, runs, { onOpen, time } = {}) {
     host.append(table);
 }
 
-export function renderRunDetail(host, run, { onCancel, showTokens, showSwarmName, time } = {}) {
+export function renderRunDetail(host, run, { onCancel, showTokens, showSwarmName, time, onBookingRequests } = {}) {
     const previous = host.swarmRunDetail;
     const sameRun = run?.id != null && previous?.id === run.id && host.children[0] === previous.header;
     const laneScroll = sameRun ? previous.laneWrapper?.scrollLeft ?? 0 : 0;
@@ -384,7 +390,7 @@ export function renderRunDetail(host, run, { onCancel, showTokens, showSwarmName
     let laneHeading;
     let laneWrapper;
     if (Array.isArray(run.lanes)) {
-        [laneHeading, laneWrapper] = renderLaneTable(run.lanes, run);
+        [laneHeading, laneWrapper] = renderLaneTable(run.lanes, run, onBookingRequests);
         host.append(laneHeading, laneWrapper);
     }
     const activity = heading('Agent activity');
@@ -410,7 +416,7 @@ export function renderRunDetail(host, run, { onCancel, showTokens, showSwarmName
             textCell(agent.rateId || '', 'td'),
             textCell(agent.price == null || agent.price === '' ? '' : formatDollars(agent.price, ''), 'td'),
             textCell(agent.slots == null ? '' : String(agent.slots), 'td'),
-            bookingCell(agent.bookingRequestId)
+            bookingCell(agent.bookingRequestId, onBookingRequests)
         );
         body.append(row);
     }
