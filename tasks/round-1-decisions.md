@@ -2200,8 +2200,8 @@ any scope the client was not allowed.
   The URL stays `/swarm/demo`, the menu stays hidden, and closing the panel (button, Escape)
   returns to the same run view with its scroll position. A receipt's explorer link in that panel
   opens in a new tab (`target=_blank`, `rel=noopener noreferrer`) so the demo tab stays.
-  Planner assumptions: a panel rather than a separate demo page (keeps the run view); the new
-  tab for the explorer.
+  A panel rather than a separate demo page (keeps the run view), and the new tab for the
+  explorer: confirmed by the operator 2026-12-06 ("Yes, as written").
 - **Unchanged:** outside the demo every link, the bell and the booking requests page behave as
   today; booking requests data, read marking and receipts are the same API calls.
 
