@@ -2187,3 +2187,21 @@ any scope the client was not allowed.
 - **Unchanged:** the normal wizard, CSV upload, caps and booking rules, the admin lane-sample
   API and CLI option 14, OAuth `next` handling, schema.
 
+### D-091 — Swarm demo: booking requests open inside the demo (2026-12-06; R1-93)
+
+- **Found (operator, 2026-12-06, production):** on `/swarm/demo` after a run, the "Booking
+  requests" link beside a booked lane goes to `/profile/booking-requests`. The menu comes back
+  and the demo is gone. The operator wants the user kept in the demo.
+- **Cause (read at `5bb80fe`):** `run-view.js` `bookingCell` and `bookingLaneCell` link to
+  `/profile/booking-requests`; the header bell links there too; the shell's link handler routes
+  any client-route link.
+- **Rule:** on the demo route only, those three open the user's booking requests (the same list,
+  receipt status and receipt details as `/profile/booking-requests`) in a panel inside the demo.
+  The URL stays `/swarm/demo`, the menu stays hidden, and closing the panel (button, Escape)
+  returns to the same run view with its scroll position. A receipt's explorer link in that panel
+  opens in a new tab (`target=_blank`, `rel=noopener noreferrer`) so the demo tab stays.
+  A panel rather than a separate demo page (keeps the run view), and the new tab for the
+  explorer: confirmed by the operator 2026-12-06 ("Yes, as written").
+- **Unchanged:** outside the demo every link, the bell and the booking requests page behave as
+  today; booking requests data, read marking and receipts are the same API calls.
+
