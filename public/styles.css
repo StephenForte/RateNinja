@@ -3578,6 +3578,23 @@ body {
     overflow-wrap: anywhere;
 }
 
+/* R1-94: the wizard action row stays on screen while a step is taller than the window (D-092). */
+.swarm-wizard .swarm-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    padding: 10px 12px 12px;
+    background: #f4f7fb;
+    border-top: 1px solid #d9e2ec;
+    box-shadow: 0 -6px 16px rgba(16, 42, 67, 0.08);
+}
+
+.swarm-demo .swarm-wizard .swarm-actions {
+    margin-inline: -24px;
+    padding-inline: 24px;
+    background: #fff;
+}
+
 /* R1-92 swarm demo */
 .swarm-demo {
     color: #14213d;
