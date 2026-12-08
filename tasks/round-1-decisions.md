@@ -2205,3 +2205,23 @@ any scope the client was not allowed.
 - **Unchanged:** outside the demo every link, the bell and the booking requests page behave as
   today; booking requests data, read marking and receipts are the same API calls.
 
+### D-092 — Swarm wizard: the action row sticks to the bottom of the screen (2026-12-07; R1-94)
+
+- **Found (operator, 2026-12-07):** on the last wizard step with many lanes, "Save and run" is
+  at the bottom of the page, below the lane table. The user cannot see it and may not know it
+  is there.
+- **Cause (read at `87f5dfa`):** `public/js/swarm/wizard.js` appends the action row
+  (`.swarm-actions`: Back, Save and run, Save/Next, Cancel) after all five panels inside
+  `.swarm-wizard`; Step 5's review lists every lane (`swarm-review-lanes`), so 25 lanes push the
+  row below the screen. Nothing is sticky. Steps 3 and 4 have the same layout with Next.
+- **Rule:** on every step, the wizard's action row sticks to the bottom of the visible screen
+  (`position: sticky; bottom: 0` inside `.swarm-wizard`) while the wizard runs past the screen,
+  and sits in its normal place when it does not. It has an opaque background matching the
+  wizard, a top border or shadow so content visibly scrolls under it, and is above the lane
+  table's inputs. It must not cover the last lane row or the Step 3 bottom "Add lane" button
+  once scrolled to the end. Same in the default wizard and in the demo.
+- **Unchanged:** the row's buttons, labels and order; steps, validation, saving and running;
+  every other `.agent-actions` row (managed agents, lane rows, policy tools).
+- **History:** the planner first proposed a "Scroll down to Save and run" cue; the operator
+  chose the sticky bar instead (2026-12-07, "Use sticky bar"). Every step, not only Step 5:
+  planner's call, recorded here.
