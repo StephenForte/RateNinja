@@ -41,6 +41,8 @@ Responses carry `canEdit`. Audit rows for create, update, and delete store ids o
 
 ## System admin settings
 
+The settings show as one table.
+
 Both routes require a signed-in system admin. Anyone else receives 403.
 
 `GET /api/admin/swarm/companies` returns `{ companies: [...] }` for every customer-type company, including companies with no settings row. Each item is `{ companyId, name, enabled, bbsProject, hasBbsToken, updatedAt }`.
