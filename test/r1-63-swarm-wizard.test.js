@@ -158,7 +158,11 @@ test('token field stays empty and omits, keeps, or clears the credential', async
     assert.equal(token.value, '');
     assert.equal(walk(container).some(node => node.textContent === 'No token'), true);
 
-    control(container, 'CloudBBS project').value = 'missing project';
+    // R1-95: column headers replaced the per-field labels, so this lookup uses the accessible name.
+    const project = walk(container).find(node => node.attributes
+        && node.attributes['aria-label'] === `CloudBBS project for ${hostile}`);
+    assert.ok(project, 'CloudBBS project field');
+    project.value = 'missing project';
     await form.events.submit({ preventDefault() {} });
     assert.equal(walk(container).some(node => node.textContent === 'Provide bbsProject as a project name or null.'), true);
     assert.equal(calls.filter(call => call.method === 'PUT').at(-1).body.bbsProject, 'missing project');
