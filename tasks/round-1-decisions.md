@@ -2225,3 +2225,35 @@ any scope the client was not allowed.
 - **History:** the planner first proposed a "Scroll down to Save and run" cue; the operator
   chose the sticky bar instead (2026-12-07, "Use sticky bar"). Every step, not only Step 5:
   planner's call, recorded here.
+
+### D-093 — Premium tab for a system admin: company swarm settings as one compact table (2026-12-08; R1-95)
+
+- **Found (operator, 2026-12-08):** a system admin opening the Premium tab (`/swarm`, "Managed
+  Agent Swarm (Premium)") sees the per-company swarm settings as loose stacked cards. Tighten it
+  the way the customer side of the same page was done (R1-34 grid, R1-70/R1-71): tight and
+  readable.
+- **Cause (read at `ace7192`):** `public/js/swarm/page.js` calls `renderSettings` from
+  `public/js/swarm/admin.js` when `permissions.systemAdmin === true`. Each company is a
+  `<form class="swarm-admin-row">` card (14px/16px padding, 14px margin) with the name on its own
+  line, a labelled field block (Enabled, CloudBBS project, Token, token state, clear note, Clear
+  token) and a meta line (Updated + raw ISO `updatedAt` + Save). The customer's swarm list on the
+  same page is a `table.agent-grid.swarm-grid` inside `.agent-grid-scroll` with `updatedCell`
+  (`formatWhen` from `public/js/swarm/time.js`, ISO in `title`).
+- **Rule:** the admin view is one table in the same frame as the customer's swarm list
+  (`.agent-grid-scroll` > `table.agent-grid`), one row per customer company, in the API's order.
+  Columns: **Company** (bold name) · **Enabled** (checkbox) · **CloudBBS project** (text input) ·
+  **Token** ("Token set" / "No token", the password input, "Clear token") · **Updated**
+  (`formatWhen` short date/time, ISO in `title`, "—" when empty) · an unlabelled action column
+  with **Save**. Column headers replace the per-field labels; every input keeps an accessible
+  name that includes the company (e.g. `aria-label="CloudBBS project for <name>"`). A row's error
+  and the "will be cleared when you save" note appear inside that row's area (the Token cell or a
+  full-width row directly under it), never pushing other rows' columns out of line. Same
+  horizontal-scroll behaviour as the customer grid on narrow screens.
+- **Unchanged:** the API (`GET /api/admin/swarm/companies`, `PUT /api/admin/swarm/companies/:id`)
+  and its body; save semantics (blank token = keep, Clear token then Save = `bbsToken: null`,
+  token never shown back); Enter in a row's field saves that row only; one save in flight per row;
+  the empty state "No customer companies."; the customer and demo views; the page heading.
+- **Planner's calls (not asked):** keep the existing class names and texts the R1-63 tests find
+  (`swarm-token`, "Token set", "No token", "Clear token", "Save"); a `<form>` cannot wrap a
+  `<tr>`, so each row's controls join a per-row form via the `form` attribute (or an equivalent
+  that keeps Enter-to-save) rather than nesting; no counts, filters or sorting added.
