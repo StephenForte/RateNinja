@@ -183,13 +183,17 @@ export function openWizard(host, { options, swarm, onDone, onCancel, demo = fals
     }
     spendInput.addEventListener('input', refreshSpendReadout);
     const spendLabel = document.createElement('label');
-    spendLabel.className = 'swarm-spend-cap';
     spendLabel.append(
         document.createTextNode('Total spend cap (USD)'),
         spendBreak,
         spendPrefix,
         spendInput,
-        spendSuffix,
+        spendSuffix
+    );
+    const spendField = document.createElement('div');
+    spendField.className = 'swarm-spend-cap';
+    spendField.append(
+        spendLabel,
         spendReadout,
         paragraph('agent-hint', 'The most this swarm may request in bookings, in US dollars.')
     );
@@ -197,7 +201,7 @@ export function openWizard(host, { options, swarm, onDone, onCancel, demo = fals
     const slotsLabel = fieldLabel('Total slots cap', slotsInput);
     slotsLabel.append(paragraph('agent-hint', 'The most containers this swarm may request across all lanes.'));
     step2Fields.append(
-        spendLabel,
+        spendField,
         slotsLabel,
         paragraph('agent-hint', 'Both caps are required when any lane allows booking.')
     );

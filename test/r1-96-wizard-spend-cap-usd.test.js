@@ -22,8 +22,13 @@ function spendField(root) {
 }
 
 function spendReadout(root) {
-    const readout = walk(spendField(root)).find(node => String(node.className).split(/\s+/).includes('swarm-spend-readout'));
+    const field = spendField(root);
+    const wrap = field.parent;
+    assert.equal(String(wrap.className).split(/\s+/).includes('swarm-spend-cap'), true);
+    const readout = wrap.children.find(node => String(node.className).split(/\s+/).includes('swarm-spend-readout'));
     assert.ok(readout, 'spend readout');
+    assert.equal(readout.parent, wrap);
+    assert.notEqual(readout.parent, field);
     return readout;
 }
 
@@ -61,8 +66,9 @@ function spendBoxAnywhere(root) {
     const field = walk(root).find(node => node.tag === 'label'
         && node.children.some(child => child.tag === '#text' && child.textContent === 'Total spend cap (USD)'));
     assert.ok(field, 'Total spend cap (USD)');
+    const wrap = field.parent;
     const box = field.children.find(node => node.tag === 'input');
-    const readout = walk(field).find(node => String(node.className).split(/\s+/).includes('swarm-spend-readout'));
+    const readout = wrap.children.find(node => String(node.className).split(/\s+/).includes('swarm-spend-readout'));
     assert.ok(box);
     assert.ok(readout);
     return { field, box, readout };
@@ -145,6 +151,9 @@ test('Step 2 shows $ before and USD after the spend box, both aria-hidden', asyn
     assert.equal(suffix.attributes['aria-hidden'], 'true');
     const kids = field.children.filter(node => node === prefix || node === box || node === suffix);
     assert.deepEqual(kids, [prefix, box, suffix]);
+    const readout = spendReadout(host);
+    assert.equal(readout.attributes['aria-live'], 'polite');
+    assert.equal(walk(field).some(node => String(node.className).split(/\s+/).includes('swarm-spend-readout')), false);
 });
 
 test('typing updates the readout and the saved body keeps the exact number', async t => {
