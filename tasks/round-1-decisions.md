@@ -2257,3 +2257,30 @@ any scope the client was not allowed.
   (`swarm-token`, "Token set", "No token", "Clear token", "Save"); a `<form>` cannot wrap a
   `<tr>`, so each row's controls join a per-row form via the `form` attribute (or an equivalent
   that keeps Enter-to-save) rather than nesting; no counts, filters or sorting added.
+
+### D-094 — Swarm wizard Step 2: the spend cap reads as `$XX USD` (2026-12-09; R1-96)
+
+- **Found (operator, 2026-12-09):** on `/swarm` ("Managed Agent Swarm (Premium)"), wizard page 2
+  (Global rules) should show the total spend cap as `$XX USD`.
+- **Today (read at `c5cc4d1`):** `public/js/swarm/wizard.js` Step 2 is a bare
+  `<input type="number" min="0" step="any">` labelled "Total spend cap (USD)" with the hint "The
+  most this swarm may request in bookings, in US dollars." Nothing shows a `$`. D-067 already
+  formats the cap as `$12,574` on the Review step and the `/swarm` list, and keeps inputs as plain
+  numbers.
+- **Rule:** on Step 2 the spend box sits on one line between a `$` before it and `USD` after it
+  (`$ [ 1250 ] USD`), and directly under it a readout shows the typed value as
+  `formatDollars(value) + ' USD'`, e.g. `$1,250 USD`, updated as the user types and when the
+  value is filled in by the demo button or by editing a saved swarm. Empty or unparseable input:
+  no readout text (never `$0 USD`, never `NaN`). Whole dollars, rounded as D-067 (`1250.6` shows
+  `$1,251 USD`).
+- **Unchanged (D-067 stays):** the input is still `type="number"` holding the exact number; what
+  is saved, sent and validated is unchanged (`capProblem`, `SPEND_MESSAGE`, server
+  `parseSpend`); the label text "Total spend cap (USD)" and its accessible name (tests find the
+  box by it); `formatDollars` output (`$12,574`, no suffix) and every other place it is used,
+  including the Review step and the `/swarm` list; the slots cap.
+- **Planner's calls (not asked):** a visual adornment plus readout rather than a text box that
+  rewrites itself to `$1,250 USD`, because reformatting the box's own value would break number
+  entry, the browser's number validation and the exact-value rule of D-067. The `$` and `USD`
+  adornments are `aria-hidden` (the label already says USD); the readout is announced politely
+  (`aria-live="polite"`). Step 2 only; the Review step keeps D-067's `$1,250` unless the
+  operator asks for the suffix there too.
