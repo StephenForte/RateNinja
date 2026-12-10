@@ -3671,6 +3671,52 @@ body {
     position: relative;
 }
 
+/* R1-96: Step 2 total spend cap shows $ [box] USD plus a whole-dollar readout (D-094). */
+.swarm-wizard .swarm-spend-cap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 4px;
+    min-width: 0;
+}
+
+.swarm-wizard .swarm-spend-cap > .swarm-spend-break {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+}
+
+.swarm-wizard .swarm-spend-cap > .swarm-spend-prefix,
+.swarm-wizard .swarm-spend-cap > .swarm-spend-suffix {
+    flex: 0 0 auto;
+    font-weight: 600;
+}
+
+.swarm-wizard .swarm-spend-cap > input[type="number"] {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.swarm-wizard .swarm-spend-cap > .swarm-spend-readout,
+.swarm-wizard .swarm-spend-cap > .agent-hint {
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 0;
+}
+
+.swarm-wizard .swarm-spend-cap > .swarm-spend-readout {
+    margin: 0;
+    font-weight: 400;
+    color: #486581;
+}
+
 /* R1-94: the wizard action row stays on screen while a step is taller than the window (D-092). */
 .swarm-wizard .swarm-actions {
     position: sticky;
