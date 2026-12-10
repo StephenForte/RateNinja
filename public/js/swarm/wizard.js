@@ -164,12 +164,44 @@ export function openWizard(host, { options, swarm, onDone, onCancel, demo = fals
 
     const step2Fields = document.createElement('div');
     step2Fields.className = 'agent-fields';
-    const spendLabel = fieldLabel('Total spend cap (USD)', spendInput);
-    spendLabel.append(paragraph('agent-hint', 'The most this swarm may request in bookings, in US dollars.'));
+    const spendPrefix = document.createElement('span');
+    spendPrefix.className = 'swarm-spend-prefix';
+    spendPrefix.textContent = '$';
+    spendPrefix.setAttribute('aria-hidden', 'true');
+    const spendSuffix = document.createElement('span');
+    spendSuffix.className = 'swarm-spend-suffix';
+    spendSuffix.textContent = 'USD';
+    spendSuffix.setAttribute('aria-hidden', 'true');
+    const spendBreak = document.createElement('span');
+    spendBreak.className = 'swarm-spend-break';
+    spendBreak.setAttribute('aria-hidden', 'true');
+    const spendReadout = paragraph('swarm-spend-readout', '');
+    spendReadout.setAttribute('aria-live', 'polite');
+    function refreshSpendReadout() {
+        const formatted = formatDollars(spendInput.value);
+        spendReadout.textContent = formatted ? `${formatted} USD` : '';
+    }
+    spendInput.addEventListener('input', refreshSpendReadout);
+    const spendLabel = document.createElement('label');
+    spendLabel.append(
+        document.createTextNode('Total spend cap (USD)'),
+        spendBreak,
+        spendPrefix,
+        spendInput,
+        spendSuffix
+    );
+    const spendField = document.createElement('div');
+    spendField.className = 'swarm-spend-cap';
+    spendField.append(
+        spendLabel,
+        spendReadout,
+        paragraph('agent-hint', 'The most this swarm may request in bookings, in US dollars.')
+    );
+    refreshSpendReadout();
     const slotsLabel = fieldLabel('Total slots cap', slotsInput);
     slotsLabel.append(paragraph('agent-hint', 'The most containers this swarm may request across all lanes.'));
     step2Fields.append(
-        spendLabel,
+        spendField,
         slotsLabel,
         paragraph('agent-hint', 'Both caps are required when any lane allows booking.')
     );
@@ -679,6 +711,7 @@ export function openWizard(host, { options, swarm, onDone, onCancel, demo = fals
         forward.textContent = step === 5 ? 'Save' : 'Next';
         saveAndRun.hidden = step !== 5;
         stepLabel.textContent = `Step ${step} of 5`;
+        if (step === 2) refreshSpendReadout();
         paintSteps();
     }
 
@@ -978,6 +1011,7 @@ export function openWizard(host, { options, swarm, onDone, onCancel, demo = fals
         slotsInput.value = suggested.totalSlotsCap == null ? '' : String(suggested.totalSlotsCap);
         state.totalSpendCap = spendInput.value;
         state.totalSlotsCap = slotsInput.value;
+        refreshSpendReadout();
         replaceLanes(loaded.lanes, { advance: false });
         if (!validate(2)) {
             step = 2;
