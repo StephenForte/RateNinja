@@ -2312,6 +2312,11 @@ any scope the client was not allowed.
      `meta.total` and paging count current rates only; `bookable` stays in the row (it can still
      be false for 0 slots or no price);
   3. `GET /api/v1/rates` — `meta.total` and paging count current rates only.
+  4. the contract owner's own partner API (operator, 2026-12-15: "Hide there too"):
+     `GET /api/partner/v1/me/rates` and MCP `rateninja_list_my_rates` (`listPartnerRates`) —
+     `meta.total` and paging count current rates only, and `effectiveDate` narrows within
+     current rates; the by-id read (`getPartnerRate`, MCP `rateninja_get_my_rate`) answers
+     for an expired rate exactly as it does for a rate that does not exist.
   The filter is on the server. The browser is never sent an expired row.
 - **Unchanged:** `appRates` itself (managed agents and swarm guards match a rate to a sailing
   date inside its own window and keep their own expiry rules); `customerPricedRate` and the
@@ -2321,13 +2326,12 @@ any scope the client was not allowed.
   edits and deletes expired rows; pull-forward and automatic pull-forward; no row is deleted
   and there is no migration.
 - **Planner's calls (not asked):** owners get the same rule on the Rates tab as customers
-  (Admin → Data is where expired rows are managed). The contract owner's own partner API
-  (`GET /api/partner/v1/rates`, `…/rates/{id}`, MCP `rateninja_list_my_rates` /
-  `rateninja_get_my_rate`) is left as it is: it is the owner reading its own records, and it
-  has an `effectiveDate` filter that can legitimately ask about a past date. Open for the
-  operator: whether that API should hide expired rates too.
-- **Probe (planner, scratch clone at `1f2c178`, temp DB):** with the three filters applied, the
+  (Admin → Data is where expired rows are managed). On the owner's partner API the by-id read
+  hides an expired rate too (the operator's answer named the list); a past `effectiveDate` now
+  returns nothing unless the rate is still current.
+- **Probe (planner, scratch clone at `1f2c178`, temp DB):** with the filters applied (run twice: the
+  first three reads, then all of them including the owner partner reads; same result), the
   suite goes from 890 pass to 884 pass, 6 fail, 3 todo. All six are fixtures whose rates carry
-  past expiration dates and are then read through one of the three surfaces:
+  past expiration dates and are then read through one of these reads:
   `test/r1-08-deleted-paths.test.js`, `test/r1-22-customer-partner.test.js` (2),
   `test/r1-54-max-slots.test.js`, `test/store.test.js`, `test/r1-11a-imports.test.js`.
