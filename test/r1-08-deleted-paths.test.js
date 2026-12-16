@@ -41,9 +41,9 @@ describe('r1-08 deleted rows stay off every data route', { concurrency: 1 }, () 
                 id, origin_port, destination_port, carrier, rate_20d, rate_40d, rate_40hc,
                 rate_effective_date, rate_expiration_date, notes_1, rate_view, owner_company_id
             ) VALUES
-                ('live-rate', 'QQQ', 'LAX', 'PATH', 100, 200, 300, ?, '2026-12-01', 'DO-COPY', 'view-9', ?),
+                ('live-rate', 'QQQ', 'LAX', 'PATH', 100, 200, 300, ?, ?, 'DO-COPY', 'view-9', ?),
                 ('deleted-rate', 'QQQ', 'LAX', 'PATH', 99999, 99999, 99999, ?, '2099-01-01', 'DO-NOT-COPY', 'view-9', ?)
-        `).run(inSource, owner, inSource, owner);
+        `).run(inSource, ymd(40), owner, inSource, owner);
         db.prepare(`
             INSERT INTO sailings (id, departure, arrival, carrier, departure_port, vessel, owner_company_id)
             VALUES
