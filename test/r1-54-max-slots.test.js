@@ -433,6 +433,7 @@ describe('r1-54 max slots allowed', { concurrency: 1 }, () => {
             const { setPasswordByUsername } = require('./lib/accounts');
             const crypto = require('node:crypto');
             const password = 'sail-the-ocean';
+            const expiration = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 40)).toISOString().slice(0, 10);
             if (!db.prepare('SELECT id FROM companies WHERE id = ?').get('owner-r154')) {
                 db.prepare(\`
                     INSERT INTO companies (id, company_id, company_name, company_type, company_type_id, rate_view, admin)
@@ -447,8 +448,8 @@ describe('r1-54 max slots allowed', { concurrency: 1 }, () => {
                 db.prepare(\`
                     INSERT INTO rates (
                         id, carrier, origin_port, destination_port, contract_owner, rate_20d, rate_effective_date, rate_expiration_date, owner_company_id
-                    ) VALUES ('surface-rate', 'MSC', 'SHA', 'LAX', 'Surface Owner', 1000, '2026-04-01', '2026-12-01', 'owner-r154')
-                \`).run();
+                    ) VALUES ('surface-rate', 'MSC', 'SHA', 'LAX', 'Surface Owner', 1000, '2026-04-01', ?, 'owner-r154')
+                \`).run(expiration);
                 db.prepare(\`
                     INSERT INTO oauth_clients (
                         id, display_name, secret_hash, client_type, redirect_uris, allowed_scopes, status, created_at, updated_at

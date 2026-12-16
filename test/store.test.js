@@ -102,7 +102,7 @@ describe('store layer', () => {
             origin_port: 'SHA',
             destination_port: 'LAX',
             rate_effective_date: '2025-10-06',
-            rate_expiration_date: '2025-11-06',
+            rate_expiration_date: null,
             rate_20d: 1000,
             rate_view: '1.0'
         });

@@ -76,7 +76,7 @@ const {
     consumeLoginChallenge
 } = require('./lib/mfa');
 const { ensureFoundation } = require('./lib/foundation');
-const { appRates, appPredictiveRates, appSailings, listPartnerRates, getPartnerRate, listCustomerSailings, listPartnerSailings, getPartnerSailing } = require('./lib/visibility');
+const { currentAppRates, appPredictiveRates, appSailings, listPartnerRates, getPartnerRate, listCustomerSailings, listPartnerSailings, getPartnerSailing } = require('./lib/visibility');
 const oauth = require('./lib/oauth');
 const { handleMcp, SUPPORTED_PROTOCOL_VERSIONS } = require('./lib/mcp');
 const { predictiveWindow, demoPredictiveData } = require('./lib/predictive');
@@ -358,7 +358,7 @@ async function handleResetPassword(request, response) {
 }
 
 async function handleRates(request, response, session) {
-    sendJson(response, 200, { rates: appRates(session.user) }, securityHeaders());
+    sendJson(response, 200, { rates: currentAppRates(session.user) }, securityHeaders());
 }
 
 async function handlePredictiveRates(request, response, session, url) {

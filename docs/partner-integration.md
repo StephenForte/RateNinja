@@ -39,7 +39,7 @@ refuse customer access. The header authenticates no MCP, OAuth, admin, demo or s
   returns the same body as `/oauth/userinfo`: `sub`, `name`, `companyId`, `companyName`,
   `companyType`, `active`. It accepts a partner bearer token or the buyer key. OAuth userinfo
   itself continues accepting bearer tokens only.
-- `GET /api/partner/v1/me/available-rates` returns the calling customer's prices through active links.
+- `GET /api/partner/v1/me/available-rates` returns the calling customer's current prices through active links. Expired rates are omitted.
 - `GET /api/partner/v1/me/sailings` requires `sailings:read` and accepts customer OAuth tokens
   as well as the buyer key. For a customer, `data` contains the same row objects as the session
   sailing list, restricted to active linked owners, with optional case-insensitive exact `carrier`
@@ -177,14 +177,14 @@ MCP checks the tool arguments before the tool runs. `page` outside 1..10000, `pa
 
 | Call | Filters |
 | --- | --- |
-| Partner rates | Optional `carrier`, `originPort`, `destinationPort`: case-insensitive exact match. Optional `effectiveDate`: the rate's effective date is on or before that day and the expiration is blank or on or after that day |
+| Partner rates | Current rates only. Optional `carrier`, `originPort`, `destinationPort`: case-insensitive exact match. Optional `effectiveDate` narrows within current rates: the rate's effective date is on or before that day and the expiration is blank or on or after that day. A past `effectiveDate` returns only rates still current today |
 | Partner sailings | Optional `carrier` and `originPort` (the departure port): case-insensitive exact match. Optional `after`: `departure` is greater than the given value |
 | Partner predictive | Required `after` (`YYYY-MM-DD`, more than 90 days ahead). Optional `carrier` and `originPort`: case-insensitive exact match. Missing `after` is HTTP 400 `after query parameter is required.` |
 | Partner booking requests | Optional `status`: `pending`, `approved`, or `declined`. Anything else is HTTP 400 `invalid_request`. `page` and `pageSize` use the same default and ceiling as the other partner lists. Order is newest first (`created_at`, then `id`) and stays stable across pages. A decision body must be a JSON object. Bad JSON, a non-object body, or an unknown decision is HTTP 400 `invalid_request`. A second decision is HTTP 409 `already_decided` |
-| Demo rates | Optional `carrier`, `originPort`, `destinationPort`: case-insensitive substring. `page` and `pageSize` use the same default and ceiling as partner lists |
+| Demo rates | Current rates only. Optional `carrier`, `originPort`, `destinationPort`: case-insensitive substring. `page` and `pageSize` use the same default and ceiling as partner lists. `meta.total` counts current rates |
 | Demo sailings | Required `carrier`, `originPort`, and `after`. Carrier and departure port are case-sensitive exact matches. `departure` is greater than `after`. No pagination. Missing any of the three is HTTP 400 `Carrier, originPort, and after query parameters are required.` |
 | Demo predictive | Required `carrier`, `originPort`, and `after`. Carrier and origin are case-sensitive exact matches. Same 400 text if one is missing. No pagination |
-| Session `GET /api/rates` | No query filters. Contract owners see their own rows at the base price. Customers see each active linked owner's rows with that margin. Body is `{ "rates": [...] }` |
+| Session `GET /api/rates` | Current rates only. No query filters. Contract owners see their own rows at the base price. Customers see each active linked owner's rows with that margin. Body is `{ "rates": [...] }` |
 | Session `GET /api/sailings` | Required `carrier`, `originPort`, and `after`. Case-insensitive exact match on the rows that account can see. The 400 text is `Carrier, origin port, and effective date are required.` The query parameter is still `after` |
 | Session `GET /api/rates/predictive` | Required `after`. Same 90-day rule |
 
@@ -198,8 +198,8 @@ For owners, equivalent authorized requests return the same data and metadata on 
 | --- | --- | --- | --- |
 | REST subject and company | `GET /api/partner/v1/me/profile` | `rateninja_get_my_profile` | `profile:read` |
 | Current subject and company | `GET /oauth/userinfo` | `rateninja_get_my_profile` | `profile:read` |
-| Rate search and pagination | `GET /api/partner/v1/me/rates` | `rateninja_list_my_rates` | `rates:read` |
-| One authorized rate | `GET /api/partner/v1/me/rates/{rateId}` | `rateninja_get_my_rate` | `rates:read` |
+| Current rate search and pagination | `GET /api/partner/v1/me/rates` | `rateninja_list_my_rates` | `rates:read` |
+| One current rate. An expired id is not found | `GET /api/partner/v1/me/rates/{rateId}` | `rateninja_get_my_rate` | `rates:read` |
 | Sailing search and pagination | `GET /api/partner/v1/me/sailings` | `rateninja_list_my_sailings` | `sailings:read` |
 | One authorized sailing | `GET /api/partner/v1/me/sailings/{sailingId}` | `rateninja_get_my_sailing` | `sailings:read` |
 | Predictive pricing | `GET /api/partner/v1/me/predictive-pricing` | `rateninja_get_my_predictive_pricing` | `rates:read` |
@@ -513,7 +513,7 @@ curl -sS -o /dev/null -w '%{http_code}' \
 
 ## Customer partner access
 
-Customers use GET /api/partner/v1/me/available-rates (rates:read; MCP rateninja_list_available_rates) for app-grid customer prices through active links. Filters carrier, originPort and destinationPort are case-insensitive exact matches; page and pageSize use the usual bounds. Fields are id, carrier, originPort, destinationPort, inlandDeliveryLocation, commodityType, contractOwner, ownerCompanyName, contractNumber, rate20D, rate40D, rate40HC, rateEffectiveDate, rateExpirationDate, `maxSlotsAllowed`, notes and `bookable`. A request may ask for at most `maxSlotsAllowed` slots, with 0 meaning the rate cannot be booked and `null` meaning there is no per-rate limit. `bookable` requires a slot limit other than 0, an unexpired rate (blank expiry or today UTC qualifies) and at least one price. Lists return { data, meta } with the allocation notice.
+Customers use GET /api/partner/v1/me/available-rates (rates:read; MCP rateninja_list_available_rates) for current app-grid customer prices through active links. Expired rates are omitted, and meta.total counts current rates only. Filters carrier, originPort and destinationPort are case-insensitive exact matches; page and pageSize use the usual bounds. Fields are id, carrier, originPort, destinationPort, inlandDeliveryLocation, commodityType, contractOwner, ownerCompanyName, contractNumber, rate20D, rate40D, rate40HC, rateEffectiveDate, rateExpirationDate, `maxSlotsAllowed`, notes and `bookable`. A request may ask for at most `maxSlotsAllowed` slots, with 0 meaning the rate cannot be booked and `null` meaning there is no per-rate limit. `bookable` requires a slot limit other than 0, an unexpired rate (blank expiry or today UTC qualifies) and at least one price. Lists return { data, meta } with the allocation notice.
 
 Customers use OAuth with `bookings:write` to call `POST /api/partner/v1/me/booking-requests` or MCP `rateninja_create_booking_request`. Both require `rateId`, `containerSize`, `slots` and the string `bookingCode`. A request above the rate's max slots, or any request when that max is 0, is `invalid_request` with `error_description` "This rate allows at most N slots per request." or "This rate has no slots available."; a `null` max keeps the 1 to 1000 rule. The API returns `201 { data, meta }`. A repeat create makes another request; clients should list before retrying. Customers list and read only their company requests with bookings:read through the existing booking routes and tools. Their view never includes the deciding user. Reads leave unread state unchanged; a new request is unread for the owner. Hidden rates and another customer's request ids return the same not_found as missing ids.
 
