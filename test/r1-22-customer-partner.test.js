@@ -121,7 +121,8 @@ describe('R1-22 customer partner boundary', { concurrency: 1 }, () => {
         const mcp = await rpc(token.access_token, 'rateninja_list_available_rates');
         assert.equal(api.status, 200); assert.deepEqual(mcp.body.result.structuredContent, api.body);
         safe(api.body); safe(mcp.body);
-        assert.deepEqual(api.body.data.map(r => r.id).sort(), ['blank', 'expired', 'no-price', 'priced', 'today']);
+        assert.deepEqual(api.body.data.map(r => r.id).sort(), ['blank', 'no-price', 'priced', 'today']);
+        assert.equal(api.body.data.some(rate => rate.id === 'expired'), false);
         for (const rate of api.body.data) {
             const appRate = grid.json.rates.find(r => r.id === rate.id);
             for (const key of ['rate20D', 'rate40D', 'rate40HC']) assert.equal(rate[key], appRate[key]);
@@ -129,7 +130,7 @@ describe('R1-22 customer partner boundary', { concurrency: 1 }, () => {
             assert.deepEqual(Object.keys(rate).sort(), ['id', 'carrier', 'originPort', 'destinationPort', 'inlandDeliveryLocation', 'commodityType', 'contractOwner', 'ownerCompanyName', 'contractNumber', 'rate20D', 'rate40D', 'rate40HC', 'rateEffectiveDate', 'rateExpirationDate', 'maxSlotsAllowed', 'notes', 'bookable'].sort());
         }
         const filtered = await get(token.access_token, `${ROOT}/available-rates?carrier=msc&originPort=sha&destinationPort=lax&page=2&pageSize=2`);
-        assert.equal(filtered.body.meta.total, 5); assert.equal(filtered.body.data.length, 2);
+        assert.equal(filtered.body.meta.total, 4); assert.equal(filtered.body.data.length, 2);
         assert.deepEqual(filtered.body.data, api.body.data.slice(2, 4));
         assert.equal((await get(token.access_token, `${ROOT}/available-rates?carrier=MS`)).body.meta.total, 0);
         app.db.prepare("UPDATE company_margins SET status = 'revoked' WHERE id = 'buyer-link'").run();
@@ -144,7 +145,8 @@ describe('R1-22 customer partner boundary', { concurrency: 1 }, () => {
         const path = `${ROOT}/available-rates?page=2&pageSize=2`;
         const before = await get(token.access_token, path);
         assert.equal(before.status, 200);
-        assert.deepEqual(before.body.data.map(rate => rate.id), ['no-price', 'priced']);
+        assert.deepEqual(before.body.data.map(rate => rate.id), ['priced', 'today']);
+        assert.equal(before.body.data.some(rate => rate.id === 'expired'), false);
         app.db.prepare('PRAGMA reverse_unordered_selects = ON').run();
         try {
             const reversed = await get(token.access_token, path);

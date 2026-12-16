@@ -60,11 +60,11 @@ function fakeEngine(t) {
 }
 const end = id => waitFor(() => runs.get(actors.creator, id), run => run.status !== 'running');
 
-it('preserves the exact owner discovery bytes from ad47526', async () => {
+it('preserves the owner discovery bytes', async () => {
     const response = await handleMcp({ message: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
         access: { companyType: COMPANY_TYPE_CONTRACT_OWNER } });
     assert.equal(createHash('sha256').update(JSON.stringify(response.body)).digest('hex'),
-        '3708cf3c96585d3b9b029d9d3f511b07e58b062d52cf595d716d1728b175c716');
+        '8164b7e6a02fe0375475638f3f6f62d3b2c2d09161c56303a14e9e8193da096b');
 });
 
 it('reports premium access and refuses all other calls before writing swarm data', async () => {

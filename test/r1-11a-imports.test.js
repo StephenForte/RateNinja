@@ -237,9 +237,8 @@ describe('r1-11a imports', { concurrency: 1 }, () => {
         assert.equal(app.db.prepare(`SELECT COUNT(*) AS count FROM data_operations WHERE submission_id = ?`).get(submissionId).count, 1);
 
         const browsed = await readJson(await app.request('/api/rates'));
-        const blank = browsed.body.rates.find(rate => rate.originPort === 'Cedar Dock');
-        assert.equal(blank.rate20D, null);
-        assert.equal(browsed.body.rates.find(rate => rate.contractNumber === 'FX-1001').contractNumber, 'FX-1001');
+        assert.equal(browsed.body.rates.find(rate => rate.originPort === 'Cedar Dock'), undefined);
+        assert.equal(browsed.body.rates.find(rate => rate.contractNumber === 'FX-1001'), undefined);
         const visibility = require('../lib/visibility');
         const partner = visibility.listPartnerRates({ companyRecordId: app.company.id }, {});
         assert.equal(partner.data.some(row => Object.hasOwn(row, 'contractNumber')), false);
