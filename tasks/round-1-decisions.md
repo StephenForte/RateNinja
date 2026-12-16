@@ -2284,3 +2284,54 @@ any scope the client was not allowed.
   adornments are `aria-hidden` (the label already says USD); the readout is announced politely
   (`aria-live="polite"`). Step 2 only; the Review step keeps D-067's `$1,250` unless the
   operator asks for the suffix there too.
+
+### D-095 — Rate search never shows an expired rate (2026-12-15; R1-97)
+
+- **Found (operator, 2026-12-15, screenshot as Test Buyer):** the Rates tab, the first screen
+  after sign-in, lists rates that expired on 2026-11-19. "When a user is searching for rates,
+  never expose expired rates, even on the home screen."
+- **Today (read at `1f2c178`):** `GET /api/rates` returns `appRates(session.user)`
+  (`lib/visibility.js`), which reads every live row of the owner(s) with no expiry test.
+  `listAvailableRates` (partner `GET /api/partner/v1/me/available-rates` and MCP
+  `rateninja_list_available_rates`) lists the same rows and marks expired ones
+  `bookable: false`. `queryPublicRates` (`GET /api/v1/rates`, demo key) filters on
+  `deleted_at IS NULL` only.
+- **Measured (production, read-only, buyer key, 2026-12-16 UTC):** available-rates
+  `meta.total` 6,216 for Test Buyer. Of the first 6,000 rows read (then a 429): 1,509 expire
+  2026-11-19 and 1,496 expire 2026-12-14, all `bookable: false`; the rest are the 2026-12-15 to
+  2027-01-14 and 2027-01-15 to 2027-02-14 windows. 6,216 = 4 windows of 1,554, so about half of
+  what a customer sees is expired. Every expiration read is a `YYYY-MM-DD` date. The automatic
+  pull-forward (D-079) adds a window every month and never removes the old one, so the share
+  grows.
+- **Rule:** a rate that is not current is not returned by a rate search. "Current" is the one
+  definition in D-030: `expirationAllows(rateExpirationDate)` (`lib/booking-requests.js`) is
+  true — UTC date, a rate expiring today is still shown, a blank or `N/A` expiration is shown,
+  an unreadable expiration is not. Rates not yet effective are shown. This applies to:
+  1. `GET /api/rates` — the Rates tab, for contract owners and customers alike;
+  2. `listAvailableRates` — partner available-rates and MCP `rateninja_list_available_rates`;
+     `meta.total` and paging count current rates only; `bookable` stays in the row (it can still
+     be false for 0 slots or no price);
+  3. `GET /api/v1/rates` — `meta.total` and paging count current rates only.
+  4. the contract owner's own partner API (operator, 2026-12-15: "Hide there too"):
+     `GET /api/partner/v1/me/rates` and MCP `rateninja_list_my_rates` (`listPartnerRates`) —
+     `meta.total` and paging count current rates only, and `effectiveDate` narrows within
+     current rates; the by-id read (`getPartnerRate`, MCP `rateninja_get_my_rate`) answers
+     for an expired rate exactly as it does for a rate that does not exist.
+  The filter is on the server. The browser is never sent an expired row.
+- **Unchanged:** `appRates` itself (managed agents and swarm guards match a rate to a sailing
+  date inside its own window and keep their own expiry rules); `customerPricedRate` and the
+  booking path (an expired rate is still refused with "This rate has expired."); predictive
+  rates (D-005: derived from the latest rate per route, expired or not); reference ranges
+  (already current-only); Admin → Data (`/api/admin/data/rates`), where an owner still sees,
+  edits and deletes expired rows; pull-forward and automatic pull-forward; no row is deleted
+  and there is no migration.
+- **Planner's calls (not asked):** owners get the same rule on the Rates tab as customers
+  (Admin → Data is where expired rows are managed). On the owner's partner API the by-id read
+  hides an expired rate too (the operator's answer named the list); a past `effectiveDate` now
+  returns nothing unless the rate is still current.
+- **Probe (planner, scratch clone at `1f2c178`, temp DB):** with the filters applied (run twice: the
+  first three reads, then all of them including the owner partner reads; same result), the
+  suite goes from 890 pass to 884 pass, 6 fail, 3 todo. All six are fixtures whose rates carry
+  past expiration dates and are then read through one of these reads:
+  `test/r1-08-deleted-paths.test.js`, `test/r1-22-customer-partner.test.js` (2),
+  `test/r1-54-max-slots.test.js`, `test/store.test.js`, `test/r1-11a-imports.test.js`.
