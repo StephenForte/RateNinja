@@ -55,7 +55,10 @@ describe('R1-97 rate search hides expired rates', { concurrency: 1 }, () => {
             { id: 'r97-na', expiration: 'N/A', effective: utcDay(-30) },
             { id: 'r97-bad', expiration: 'not-a-date', effective: utcDay(-30) },
             { id: 'r97-invalid', expiration: '2026-02-31', effective: utcDay(-30) },
+            { id: 'r97-feb31', expiration: `${utcDay(400).slice(0, 4)}-02-31`, effective: utcDay(-30) },
             { id: 'r97-spaces', expiration: '   ', effective: utcDay(-30) },
+            { id: 'r97-tab', expiration: `\t${tomorrow}\n`, effective: utcDay(-30) },
+            { id: 'r97-tab-blank', expiration: '\t\n', effective: utcDay(-30) },
             { id: 'r97-na-pad', expiration: ' N/A ', effective: utcDay(-30) },
             { id: 'r97-trail', expiration: `${tomorrow}T00:00:00Z`, effective: utcDay(-30) },
             { id: 'r97-future', expiration: utcDay(60), effective: utcDay(20) }
@@ -75,8 +78,8 @@ describe('R1-97 rate search hides expired rates', { concurrency: 1 }, () => {
         const stored = app.db.prepare(`SELECT id, rate_expiration_date FROM rates WHERE carrier = 'R97'`).all();
         allowed = sorted(stored.filter(row => expirationAllows(row.rate_expiration_date)).map(row => row.id));
         absent = sorted(stored.filter(row => !expirationAllows(row.rate_expiration_date)).map(row => row.id));
-        assert.deepEqual(absent, ['r97-bad', 'r97-invalid', 'r97-yesterday']);
-        for (const id of ['r97-today', 'r97-tomorrow', 'r97-blank', 'r97-null', 'r97-na', 'r97-future']) {
+        assert.deepEqual(absent, ['r97-bad', 'r97-feb31', 'r97-invalid', 'r97-yesterday']);
+        for (const id of ['r97-today', 'r97-tomorrow', 'r97-blank', 'r97-null', 'r97-na', 'r97-future', 'r97-tab', 'r97-tab-blank']) {
             assert.equal(allowed.includes(id), true, id);
         }
 
