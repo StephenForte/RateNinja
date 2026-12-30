@@ -285,7 +285,7 @@ describe('r1-02 roles and company isolation', { concurrency: 1 }, () => {
     it('lets an owner company admin maintain that owner and not another company or oauth clients', async () => {
         const users = await call(app.baseUrl, actor['owner-admin'], 'GET', '/api/admin/users');
         assert.equal(users.status, 200);
-        assert.deepEqual(users.json.users.map(user => user.username).sort(), ['owner-admin', 'peer-admin', 'system-admin']);
+        assert.deepEqual(users.json.users.map(user => user.username).sort(), ['owner-admin', 'peer-admin']);
         const hidden = await call(app.baseUrl, actor['owner-admin'], 'PATCH', '/api/admin/users/member', { email: 'member@example.com' });
         assert.equal(hidden.status, 404);
         assert.equal(userRow(app.db, 'member').email, null);
@@ -446,9 +446,34 @@ describe('r1-02 roles and company isolation', { concurrency: 1 }, () => {
         await call(app.baseUrl, actor['system-admin'], 'POST', '/api/admin/context', { companyId: 'owner-a' });
         const systemBefore = userRow(app.db, 'system-admin');
         const lastSystem = await call(app.baseUrl, actor['owner-admin'], 'PATCH', '/api/admin/users/system-admin', { disabled: true });
-        assert.equal(lastSystem.status, 409);
-        assert.match(lastSystem.json.error, /system administrator/i);
+        assert.equal(lastSystem.status, 404);
+        assert.equal(lastSystem.json.error, 'User was not found.');
         assert.deepEqual(userRow(app.db, 'system-admin'), systemBefore);
+        const selfSystem = await call(app.baseUrl, actor['system-admin'], 'PATCH', '/api/admin/users/system-admin', { disabled: true });
+        assert.equal(selfSystem.status, 400);
+        assert.deepEqual(userRow(app.db, 'system-admin'), systemBefore);
+    });
+
+    it('refuses owner-admin password reset, email change, role change, and 2FA clear of a system admin', async () => {
+        const before = userRow(app.db, 'system-admin');
+        const listed = await call(app.baseUrl, actor['owner-admin'], 'GET', '/api/admin/users');
+        assert.equal(listed.status, 200);
+        assert.equal(listed.json.users.some(user => user.username === 'system-admin'), false);
+        for (const [method, path, body] of [
+            ['POST', '/api/admin/users/system-admin/password', { password: NEXT_PASSWORD }],
+            ['PATCH', '/api/admin/users/system-admin', { email: 'taken@example.com' }],
+            ['POST', '/api/admin/users/system-admin/role', { role: 'member' }],
+            ['DELETE', '/api/admin/users/system-admin/two-factor', {}]
+        ]) {
+            const hidden = await call(app.baseUrl, actor['owner-admin'], method, path, body);
+            assert.equal(hidden.status, 404, `${method} ${path}`);
+            assert.equal(hidden.json.error, 'User was not found.');
+        }
+        assert.deepEqual(userRow(app.db, 'system-admin'), before);
+        await call(app.baseUrl, actor['system-admin'], 'POST', '/api/admin/context', { companyId: 'owner-a' });
+        const systemListed = await call(app.baseUrl, actor['system-admin'], 'GET', '/api/admin/users');
+        assert.equal(systemListed.status, 200);
+        assert.equal(systemListed.json.users.some(user => user.username === 'system-admin'), true);
     });
 
     it('drops a session that was created before deactivation', async () => {
